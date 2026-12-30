@@ -58,3 +58,21 @@ func GenerateEd25519(sshKeygenPath, comment string) (priv, pub []byte, err error
 func AuthorizedKeysLine(pub []byte) string {
 	return "restrict,port-forwarding " + strings.TrimSpace(string(pub))
 }
+
+// PublicFromPrivate 由私鑰內容還原公鑰（ssh-keygen -y），用於 .pub 遺失時復原。
+func PublicFromPrivate(sshKeygenPath string, priv []byte) ([]byte, error) {
+	dir, err := os.MkdirTemp("", "lrssh-pub-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	kf := filepath.Join(dir, "k")
+	if err := os.WriteFile(kf, priv, 0o600); err != nil {
+		return nil, err
+	}
+	out, err := exec.Command(sshKeygenPath, "-y", "-f", kf).Output()
+	if err != nil {
+		return nil, fmt.Errorf("ssh-keygen -y 失敗: %v", err)
+	}
+	return out, nil
+}

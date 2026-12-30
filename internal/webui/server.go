@@ -189,10 +189,29 @@ func (s *Server) handleKeygen(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"ok": false, "error": "設定未指定 identity_dpapi"})
 		return
 	}
-	if _, err := os.Stat(dest); err == nil {
-		writeJSON(w, map[string]any{"ok": false, "error": "金鑰已存在，拒絕覆寫: " + dest})
+	pubPath := strings.TrimSuffix(dest, ".dpapi") + ".pub"
+
+	// 已有金鑰：冪等處理——確保 .pub 存在（必要時由加密私鑰還原），回傳授權行，不覆寫私鑰。
+	if fileExists(dest) {
+		pub, e := os.ReadFile(pubPath)
+		if e != nil {
+			priv, de := keystore.LoadDecrypted(dest)
+			if de != nil {
+				writeJSON(w, map[string]any{"ok": false, "error": de.Error()})
+				return
+			}
+			pub, e = keystore.PublicFromPrivate(cfg.SSHKeygenPath(), priv)
+			if e != nil {
+				writeJSON(w, map[string]any{"ok": false, "error": e.Error()})
+				return
+			}
+			os.WriteFile(pubPath, pub, 0o644)
+		}
+		writeJSON(w, map[string]any{"ok": true, "authLine": keystore.AuthorizedKeysLine(pub), "existed": true})
 		return
 	}
+
+	// 全新產生
 	priv, pub, err := keystore.GenerateEd25519(cfg.SSHKeygenPath(),
 		fmt.Sprintf("lrssh %s@%s", cfg.Server.User, cfg.Server.Host))
 	if err != nil {
@@ -203,7 +222,7 @@ func (s *Server) handleKeygen(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	os.WriteFile(strings.TrimSuffix(dest, ".dpapi")+".pub", pub, 0o644)
+	os.WriteFile(pubPath, pub, 0o644)
 	writeJSON(w, map[string]any{"ok": true, "authLine": keystore.AuthorizedKeysLine(pub)})
 }
 
@@ -314,50 +333,51 @@ func (s *Server) handleDeployGuide(w http.ResponseWriter, r *http.Request) {
 	}
 	steps := []step{
 		{
-			Title: "1. 複製檔案到 Mac",
+			Title: "在 Mac：複製檔案",
 			Desc:  "把 lrssh 的 macOS 執行檔（Intel 用 lrssh-darwin-amd64、Apple Silicon 用 lrssh-darwin-arm64）、TLS 憑證（domain.cert.pem、private.key.pem）、以及 setup-macos.sh 放到 Mac 同一個資料夾。",
 			Code:  "",
 		},
 		{
-			Title: "2. 開啟 Mac 遠端登入 (sshd)",
-			Desc:  "讓外層 SSH 能連入 Mac。",
+			Title: "在 Mac：開啟遠端登入",
+			Desc:  "讓安全通道能連入 Mac。",
 			Code:  "sudo systemsetup -setremotelogin on",
 		},
 		{
-			Title: "3. 把授權公鑰加到 " + user + " 帳號",
-			Desc:  "這把金鑰只能做 port-forward（restrict）。在 Mac 上（以 " + user + " 登入）執行：",
+			Title: "在 Mac：加入授權公鑰（" + user + " 帳號）",
+			Desc:  "這把金鑰只能做轉發（restrict），不能登入 shell。在 Mac 上（以 " + user + " 登入）執行：",
 			Code: "mkdir -p ~/.ssh && chmod 700 ~/.ssh\n" +
 				"echo '" + authLine + "' >> ~/.ssh/authorized_keys\n" +
 				"chmod 600 ~/.ssh/authorized_keys",
 		},
 		{
-			Title: "4. 安裝 wsserver（TLS :443 → 本機 sshd）",
-			Desc:  "在放檔案的資料夾執行安裝腳本，會裝好程式、憑證，並以 launchd 常駐 wsserver。",
+			Title: "在 Mac：安裝並啟動服務",
+			Desc:  "在放檔案的資料夾執行安裝腳本，會裝好程式、憑證，並常駐背景服務（TLS :443 → 本機 sshd）。",
 			Code:  "sudo bash setup-macos.sh",
 		},
 		{
-			Title: "5. 驗證對外 HTTPS 正常",
-			Desc:  "任何地方執行，應回 200 It works.（代表 " + domain + ":443 的 TLS 與橋接就緒）。",
+			Title: "在 Mac：驗證對外正常",
+			Desc:  "任何地方執行，應回 200 It works.（代表 " + domain + " 的 443 已就緒）。完成後回本視窗按「檢查 B 端是否就緒」。",
 			Code:  "curl -I https://" + domain + "/",
 		},
 		{
-			Title: "6. （Windows 本機）安裝 OpenSSH Server",
-			Desc:  "反向通道會把 Mac 的 localhost:" + itoa(remote) + " 接回這台 Windows 的 localhost:" + itoa(local) + "。要讓 Mac 的 FreeFileSync 連回拉資料，這台需有 sshd。請開『以系統管理員執行的 PowerShell』：",
+			Title: "在這台 Windows：開啟檔案分享服務",
+			Desc:  "備份時 Mac 會透過通道連回這台電腦拉資料，所以這台需要 OpenSSH Server。請開『以系統管理員執行的 PowerShell』：",
 			Code: "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0\n" +
 				"Set-Service sshd -StartupType Automatic\n" +
 				"Start-Service sshd",
 		},
 		{
-			Title: "7. 回到本介面連線",
-			Desc:  "Mac 就緒後：到「金鑰」分頁按『pin-host』記錄並核對 Mac 的 host key 指紋，再回「狀態」分頁按『重啟』。狀態應變成 CONNECTED。",
+			Title: "回到本視窗：完成連線",
+			Desc:  "以上都完成後，在步驟 4 按『記錄並顯示指紋』核對一致，再到步驟 5 按『立即連線』。",
 			Code:  "",
 		},
 		{
-			Title: "8. 在 Mac 上用 FreeFileSync 備份",
-			Desc:  "通道建立後，Mac 的 FreeFileSync 以 SFTP 連到 localhost:" + itoa(remote) + "（會通到這台 Windows 的 sshd），帳號密碼用這台 Windows 的登入帳密。",
+			Title: "日後備份：用 FreeFileSync",
+			Desc:  "通道建立後，在 Mac 用 FreeFileSync 以 SFTP 連到 localhost:" + itoa(remote) + "（通到這台 Windows），帳號密碼用這台 Windows 的登入帳密。",
 			Code:  "",
 		},
 	}
+	_ = local
 
 	writeJSON(w, map[string]any{
 		"ok":       true,
@@ -402,11 +422,11 @@ func wssTarget(cfg *config.Config, domain string) string {
 }
 
 func keyPresent(cfg *config.Config) bool {
-	pubPath := strings.TrimSuffix(cfg.Server.IdentityDPAPI, ".dpapi") + ".pub"
 	if cfg.Server.IdentityDPAPI == "" {
 		return cfg.Server.IdentityFile != "" && fileExists(cfg.Server.IdentityFile)
 	}
-	return fileExists(pubPath)
+	pubPath := strings.TrimSuffix(cfg.Server.IdentityDPAPI, ".dpapi") + ".pub"
+	return fileExists(cfg.Server.IdentityDPAPI) || fileExists(pubPath)
 }
 
 func fileExists(p string) bool {
