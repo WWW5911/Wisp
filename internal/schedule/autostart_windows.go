@@ -19,17 +19,17 @@ const (
 	runValueName = "lrssh"
 )
 
-func commandLine(exe, cfg string) string {
-	return fmt.Sprintf(`"%s" --daemon -config "%s"`, exe, cfg)
+func commandLine(exe, cfg, mode string) string {
+	return fmt.Sprintf(`"%s" %s -config "%s"`, exe, mode, cfg)
 }
 
-// InstallAutostart 依方式註冊登入自啟。
-func InstallAutostart(exe, cfg string, m Method) error {
+// InstallAutostart 依方式註冊登入自啟。mode 為啟動旗標（"--daemon" 或 "--tray"）。
+func InstallAutostart(exe, cfg string, m Method, mode string) error {
 	switch m {
 	case MethodTask:
-		return installTask(exe, cfg)
+		return installTask(exe, cfg, mode)
 	default:
-		return installRegistry(exe, cfg)
+		return installRegistry(exe, cfg, mode)
 	}
 }
 
@@ -57,13 +57,13 @@ func AutostartStatus() (reg bool, task bool, err error) {
 
 // --- 登錄檔 Run 鍵（免 admin，以 Windows API 直接寫，無引號解析問題）---
 
-func installRegistry(exe, cfg string) error {
+func installRegistry(exe, cfg, mode string) error {
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKeyPath, registry.SET_VALUE)
 	if err != nil {
 		return fmt.Errorf("開啟 Run 機碼失敗: %w", err)
 	}
 	defer k.Close()
-	return k.SetStringValue(runValueName, commandLine(exe, cfg))
+	return k.SetStringValue(runValueName, commandLine(exe, cfg, mode))
 }
 
 func removeRegistry() error {
@@ -93,9 +93,9 @@ func registryInstalled() (bool, error) {
 
 // --- Task Scheduler（選用，可能需較高權限）---
 
-func installTask(exe, cfg string) error {
+func installTask(exe, cfg, mode string) error {
 	out, err := exec.Command("schtasks", "/Create",
-		"/SC", "ONLOGON", "/TN", TaskName, "/TR", commandLine(exe, cfg),
+		"/SC", "ONLOGON", "/TN", TaskName, "/TR", commandLine(exe, cfg, mode),
 		"/RL", "LIMITED", "/F",
 	).CombinedOutput()
 	if err != nil {

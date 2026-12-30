@@ -65,7 +65,9 @@ func BuildArgs(c *config.Config) []string {
 
 // Command 建立 ssh 子行程（尚未啟動）。stderr/stdout 交由呼叫端處理。
 func Command(ctx context.Context, c *config.Config) *exec.Cmd {
-	return exec.CommandContext(ctx, c.SSHPath, BuildArgs(c)...)
+	cmd := exec.CommandContext(ctx, c.SSHPath, BuildArgs(c)...)
+	hideWindow(cmd) // 背景/GUI 模式下不要閃主控台視窗
+	return cmd
 }
 
 // Describe 回傳可讀的命令字串（供日誌/除錯）。
