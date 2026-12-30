@@ -46,6 +46,7 @@
   <button data-t="config">設定</button>
   <button data-t="keys">金鑰</button>
   <button data-t="autostart">開機自啟</button>
+  <button data-t="deploy">B 端部署</button>
   <button data-t="logs">日誌</button>
 </nav>
 <main>
@@ -119,6 +120,14 @@
     </div>
   </section>
 
+  <section class="tab" id="tab-deploy">
+    <div class="card">
+      <h3>B 端（Mac）部署指南</h3>
+      <div class="hint">依你目前的設定自動產生。每段指令可按「複製」。目標：<b id="dp-target">—</b></div>
+    </div>
+    <div id="dp-steps"></div>
+  </section>
+
   <section class="tab" id="tab-logs">
     <div class="card">
       <h3>日誌 <button class="act ghost" style="float:right;padding:4px 10px" onclick="loadLogs()">更新</button></h3>
@@ -139,7 +148,28 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   if(b.dataset.t==='config') loadCfg();
   if(b.dataset.t==='logs') loadLogs();
   if(b.dataset.t==='autostart') refreshStatus();
+  if(b.dataset.t==='deploy') loadDeploy();
 });
+
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+async function copyText(t,btn){ try{await navigator.clipboard.writeText(t); const o=btn.textContent; btn.textContent='已複製'; setTimeout(()=>btn.textContent=o,1200);}catch(e){} }
+async function loadDeploy(){
+  const r=await api('/api/deployguide'); const d=await r.json();
+  $('dp-target').textContent = d.ok ? (d.user+'@'+d.domain) : (d.error||'設定錯誤');
+  const box=$('dp-steps'); box.innerHTML='';
+  if(!d.ok) return;
+  d.steps.forEach(st=>{
+    const card=document.createElement('div'); card.className='card';
+    let html='<h3>'+esc(st.title)+'</h3>';
+    if(st.desc) html+='<div class="hint" style="margin-bottom:8px">'+esc(st.desc)+'</div>';
+    if(st.code){
+      html+='<div style="position:relative"><button class="act ghost cpy" style="position:absolute;right:6px;top:6px;padding:3px 10px">複製</button><pre class="out" style="margin:0">'+esc(st.code)+'</pre></div>';
+    }
+    card.innerHTML=html;
+    const btn=card.querySelector('.cpy'); if(btn) btn.onclick=()=>copyText(st.code,btn);
+    box.appendChild(card);
+  });
+}
 
 async function refreshStatus(){
   try{

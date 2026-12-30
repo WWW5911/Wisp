@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -68,6 +69,7 @@ func (s *Server) Start(ctx context.Context) error {
 	mux.HandleFunc("/api/pinhost", s.auth(s.handlePinHost))
 	mux.HandleFunc("/api/autostart", s.auth(s.handleAutostart))
 	mux.HandleFunc("/api/logs", s.auth(s.handleLogs))
+	mux.HandleFunc("/api/deployguide", s.auth(s.handleDeployGuide))
 
 	srv := &http.Server{Handler: mux}
 	go func() { <-ctx.Done(); srv.Close() }()
@@ -276,3 +278,92 @@ func (s *Server) handleAutostart(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"lines": s.logs.Lines()})
 }
+
+// handleDeployGuide 依目前設定動態產生 B 端(macOS) 部署逐步指令。
+func (s *Server) handleDeployGuide(w http.ResponseWriter, r *http.Request) {
+	cfg, err := config.Load(s.mgr.CfgPath())
+	if err != nil {
+		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	domain := cfg.Server.Host
+	if cfg.Server.WSSURL != "" {
+		if u, e := url.Parse(cfg.Server.WSSURL); e == nil && u.Hostname() != "" {
+			domain = u.Hostname()
+		}
+	}
+	user := cfg.Server.User
+	remote := 7022
+	local := 22
+	if len(cfg.Forwards) > 0 {
+		remote, local = cfg.Forwards[0].Remote, cfg.Forwards[0].Local
+	}
+
+	authLine := "（尚未產生金鑰，請先到「金鑰」分頁按『產生金鑰』）"
+	pubPath := strings.TrimSuffix(cfg.Server.IdentityDPAPI, ".dpapi") + ".pub"
+	if pub, e := os.ReadFile(pubPath); e == nil {
+		authLine = keystore.AuthorizedKeysLine(pub)
+	}
+
+	type step struct {
+		Title string `json:"title"`
+		Desc  string `json:"desc"`
+		Code  string `json:"code"`
+	}
+	steps := []step{
+		{
+			Title: "1. 複製檔案到 Mac",
+			Desc:  "把 lrssh 的 macOS 執行檔（Intel 用 lrssh-darwin-amd64、Apple Silicon 用 lrssh-darwin-arm64）、TLS 憑證（domain.cert.pem、private.key.pem）、以及 setup-macos.sh 放到 Mac 同一個資料夾。",
+			Code:  "",
+		},
+		{
+			Title: "2. 開啟 Mac 遠端登入 (sshd)",
+			Desc:  "讓外層 SSH 能連入 Mac。",
+			Code:  "sudo systemsetup -setremotelogin on",
+		},
+		{
+			Title: "3. 把授權公鑰加到 " + user + " 帳號",
+			Desc:  "這把金鑰只能做 port-forward（restrict）。在 Mac 上（以 " + user + " 登入）執行：",
+			Code: "mkdir -p ~/.ssh && chmod 700 ~/.ssh\n" +
+				"echo '" + authLine + "' >> ~/.ssh/authorized_keys\n" +
+				"chmod 600 ~/.ssh/authorized_keys",
+		},
+		{
+			Title: "4. 安裝 wsserver（TLS :443 → 本機 sshd）",
+			Desc:  "在放檔案的資料夾執行安裝腳本，會裝好程式、憑證，並以 launchd 常駐 wsserver。",
+			Code:  "sudo bash setup-macos.sh",
+		},
+		{
+			Title: "5. 驗證對外 HTTPS 正常",
+			Desc:  "任何地方執行，應回 200 It works.（代表 " + domain + ":443 的 TLS 與橋接就緒）。",
+			Code:  "curl -I https://" + domain + "/",
+		},
+		{
+			Title: "6. （Windows 本機）安裝 OpenSSH Server",
+			Desc:  "反向通道會把 Mac 的 localhost:" + itoa(remote) + " 接回這台 Windows 的 localhost:" + itoa(local) + "。要讓 Mac 的 FreeFileSync 連回拉資料，這台需有 sshd。請開『以系統管理員執行的 PowerShell』：",
+			Code: "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0\n" +
+				"Set-Service sshd -StartupType Automatic\n" +
+				"Start-Service sshd",
+		},
+		{
+			Title: "7. 回到本介面連線",
+			Desc:  "Mac 就緒後：到「金鑰」分頁按『pin-host』記錄並核對 Mac 的 host key 指紋，再回「狀態」分頁按『重啟』。狀態應變成 CONNECTED。",
+			Code:  "",
+		},
+		{
+			Title: "8. 在 Mac 上用 FreeFileSync 備份",
+			Desc:  "通道建立後，Mac 的 FreeFileSync 以 SFTP 連到 localhost:" + itoa(remote) + "（會通到這台 Windows 的 sshd），帳號密碼用這台 Windows 的登入帳密。",
+			Code:  "",
+		},
+	}
+
+	writeJSON(w, map[string]any{
+		"ok":       true,
+		"domain":   domain,
+		"user":     user,
+		"authLine": authLine,
+		"steps":    steps,
+	})
+}
+
+func itoa(n int) string { return fmt.Sprintf("%d", n) }
