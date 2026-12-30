@@ -26,7 +26,7 @@ type Provider interface {
 
 // RunTray 於目前 goroutine 執行系統匣訊息迴圈（須在 main goroutine 呼叫）。
 // ctx 取消或使用者點「結束」時結束；結束時呼叫 onQuit（用於取消背景工作）。
-func RunTray(ctx context.Context, p Provider, onQuit func()) {
+func RunTray(ctx context.Context, p Provider, onQuit func(), onOpen func()) {
 	onReady := func() {
 		systray.SetIcon(iconData)
 		systray.SetTitle("lrssh")
@@ -37,6 +37,7 @@ func RunTray(ctx context.Context, p Provider, onQuit func()) {
 		mInfo := systray.AddMenuItem("連線: —", "連線與使用中 session")
 		mInfo.Disable()
 		systray.AddSeparator()
+		mOpen := systray.AddMenuItem("開啟管理介面", "開啟管理主控台")
 		mQuit := systray.AddMenuItem("結束", "停止通道並退出")
 
 		go func() {
@@ -47,6 +48,10 @@ func RunTray(ctx context.Context, p Provider, onQuit func()) {
 				case <-ctx.Done():
 					systray.Quit()
 					return
+				case <-mOpen.ClickedCh:
+					if onOpen != nil {
+						go onOpen()
+					}
 				case <-mQuit.ClickedCh:
 					systray.Quit()
 					return

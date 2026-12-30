@@ -22,6 +22,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -29,11 +30,14 @@ import (
 	"lrssh/internal/config"
 	"lrssh/internal/gui"
 	"lrssh/internal/keystore"
+	"lrssh/internal/logbuf"
+	"lrssh/internal/manager"
 	"lrssh/internal/schedule"
 	"lrssh/internal/singleton"
 	"lrssh/internal/sshrunner"
 	"lrssh/internal/supervisor"
 	"lrssh/internal/transport"
+	"lrssh/internal/webui"
 )
 
 // version 於建置時以 -ldflags "-X main.version=..." 注入；本機建置為 dev。
@@ -44,7 +48,8 @@ func main() {
 		cfgPath  = flag.String("config", "lrssh.json", "設定檔路徑")
 		showVer  = flag.Bool("version", false, "印出版本後結束")
 		daemon   = flag.Bool("daemon", false, "A 端：啟動守護行程（無頭）")
-		tray     = flag.Bool("tray", false, "A 端：啟動系統匣 GUI（含守護）")
+		tray     = flag.Bool("tray", false, "A 端：啟動系統匣 GUI + 管理主控台")
+		guiMode  = flag.Bool("gui", false, "同 --tray：系統匣 + 管理主控台")
 		doInit   = flag.Bool("init", false, "產生範例設定檔後結束")
 		keygen   = flag.Bool("keygen", false, "產生 ed25519 金鑰（DPAPI 加密存放）並印出 B 端 authorized_keys 行")
 		pinHost  = flag.Bool("pin-host", false, "首次連線以 accept-new 記錄 B 的 host key 並印出指紋")
@@ -66,7 +71,8 @@ func main() {
 	)
 	flag.Parse()
 
-	logger := log.New(os.Stderr, "", log.LstdFlags)
+	logs := logbuf.New(1000, os.Stderr)
+	logger := log.New(logs, "", log.LstdFlags)
 
 	switch {
 	case *showVer:
@@ -95,8 +101,8 @@ func main() {
 		runWSServer(*listen, *target, *path, *tlsCert, *tlsKey, logger)
 	case *daemon:
 		runDaemon(*cfgPath, logger)
-	case *tray:
-		runTray(*cfgPath, logger)
+	case *tray, *guiMode:
+		runTray(*cfgPath, logger, logs)
 	default:
 		runGuide()
 	}
@@ -254,17 +260,59 @@ func runDaemon(path string, logger *log.Logger) {
 	logger.Printf("已停止 (最終狀態 %s)", sup.State())
 }
 
-func runTray(path string, logger *log.Logger) {
-	logger.Printf("lrssh tray 啟動")
+func runTray(path string, logger *log.Logger, logs *logbuf.Buffer) {
+	logger.Printf("lrssh tray + 管理主控台 啟動")
 	defer lockSingleton(path, logger)()
-	_, sched, sup := prepare(path, logger)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	go schedule.Loop(ctx, sched, sup, logger) // 背景守護
-	gui.RunTray(ctx, sup, stop)               // 主 goroutine 跑訊息迴圈；點「結束」→ stop()
-	logger.Printf("tray 已退出 (最終狀態 %s)", sup.State())
+	mgr := manager.New(path, logger)
+	if err := mgr.Start(); err != nil {
+		logger.Printf("通道啟動失敗（可在管理介面修正設定後重啟）: %v", err)
+	}
+
+	ui := webui.New(mgr, logs)
+	go func() {
+		if err := ui.Start(ctx); err != nil && ctx.Err() == nil {
+			logger.Printf("管理介面啟動失敗: %v", err)
+		}
+	}()
+
+	var url string
+	for i := 0; i < 100 && url == ""; i++ {
+		time.Sleep(20 * time.Millisecond)
+		url = ui.URL()
+	}
+	if url != "" {
+		logger.Printf("管理主控台：%s", url)
+		openConsole(url)
+	}
+
+	gui.RunTray(ctx, mgr, stop, func() { openConsole(url) })
+	mgr.Stop()
+	logger.Printf("tray 已退出")
+}
+
+// openConsole 以瀏覽器開啟管理主控台；優先用 Edge/Chrome 的 app 視窗模式。
+func openConsole(url string) {
+	if url == "" {
+		return
+	}
+	switch runtime.GOOS {
+	case "windows":
+		for _, b := range []string{"msedge", "chrome"} {
+			if p, err := exec.LookPath(b); err == nil {
+				_ = exec.Command(p, "--app="+url).Start()
+				return
+			}
+		}
+		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+	case "darwin":
+		_ = exec.Command("open", url).Start()
+	default:
+		_ = exec.Command("xdg-open", url).Start()
+	}
 }
 
 func absOr(path string, logger *log.Logger) string {

@@ -20,7 +20,7 @@ type Provider interface {
 var ErrUnsupported = errors.New("tray 目前僅支援 Windows")
 
 // RunTray 在非 Windows 平台為 no-op（N6 預留）。
-func RunTray(ctx context.Context, p Provider, onQuit func()) {
+func RunTray(ctx context.Context, p Provider, onQuit func(), onOpen func()) {
 	if onQuit != nil {
 		onQuit()
 	}

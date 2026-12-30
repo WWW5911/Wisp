@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lrssh 管理主控台</title>
+<style>
+  :root{--bg:#0f1115;--panel:#1a1d24;--line:#2a2f3a;--fg:#e6e8ec;--mut:#9aa3b2;--acc:#3ac06a;--accd:#2a7f48;--warn:#e0a84a;--err:#e05a5a}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+  header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  header h1{font-size:16px;margin:0;font-weight:600}
+  .dot{width:10px;height:10px;border-radius:50%;background:#666;flex:none}
+  .dot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+  .dot.warn{background:var(--warn)} .dot.err{background:var(--err)}
+  #st{color:var(--mut)}
+  nav{display:flex;gap:4px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+  nav button{background:none;border:none;color:var(--mut);padding:8px 14px;cursor:pointer;border-radius:6px;font-size:14px}
+  nav button.active{background:var(--bg);color:var(--fg)}
+  main{padding:18px;max-width:900px}
+  .tab{display:none} .tab.active{display:block}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:140px 1fr;gap:8px 14px}
+  .grid div:nth-child(odd){color:var(--mut)}
+  button.act{background:var(--accd);color:#fff;border:1px solid var(--acc);padding:8px 16px;border-radius:7px;cursor:pointer;font-size:14px;margin-right:8px}
+  button.act:hover{background:var(--acc)}
+  button.ghost{background:none;border:1px solid var(--line);color:var(--fg)}
+  textarea{width:100%;min-height:320px;background:#0b0d11;color:#cfe;border:1px solid var(--line);border-radius:8px;padding:12px;font:13px/1.5 Consolas,monospace}
+  pre.log{background:#0b0d11;border:1px solid var(--line);border-radius:8px;padding:12px;height:420px;overflow:auto;white-space:pre-wrap;font:12px/1.5 Consolas,monospace;color:#bcd}
+  .out{background:#0b0d11;border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px;font:12px/1.4 Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
+  select{background:#0b0d11;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px}
+  .msg{margin-left:6px}.msg.ok{color:var(--acc)}.msg.err{color:var(--err)}
+  h3{margin:0 0 10px;font-size:14px}
+  .hint{color:var(--mut);font-size:12px;margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <h1>lrssh 管理主控台</h1>
+  <span id="st">—</span>
+</header>
+<nav>
+  <button data-t="status" class="active">狀態</button>
+  <button data-t="config">設定</button>
+  <button data-t="keys">金鑰</button>
+  <button data-t="autostart">開機自啟</button>
+  <button data-t="logs">日誌</button>
+</nav>
+<main>
+  <section class="tab active" id="tab-status">
+    <div class="card">
+      <h3>連線狀態</h3>
+      <div class="grid">
+        <div>執行中</div><div id="s-running">—</div>
+        <div>狀態</div><div id="s-state">—</div>
+        <div>已連線</div><div id="s-conn">—</div>
+        <div>使用中 session</div><div id="s-sess">—</div>
+        <div>目標</div><div id="s-target">—</div>
+        <div>傳輸</div><div id="s-transport">—</div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="act" onclick="ctl('start')">開始</button>
+        <button class="act ghost" onclick="ctl('stop')">停止</button>
+        <button class="act ghost" onclick="ctl('restart')">重啟</button>
+        <span class="msg" id="ctl-msg"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-config">
+    <div class="card">
+      <h3>設定檔 (lrssh.json)</h3>
+      <textarea id="cfg" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="act" onclick="saveCfg()">儲存</button>
+        <button class="act ghost" onclick="loadCfg()">重新載入</button>
+        <span class="msg" id="cfg-msg"></span>
+      </div>
+      <div class="hint">儲存後會先驗證格式；需「重啟」通道才生效。</div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-keys">
+    <div class="card">
+      <h3>金鑰</h3>
+      <div class="row">
+        <button class="act" onclick="keygen()">產生金鑰 (DPAPI 加密)</button>
+        <span class="msg" id="kg-msg"></span>
+      </div>
+      <div class="hint">把下面這行加入 B 端對應帳號的 ~/.ssh/authorized_keys：</div>
+      <div class="out" id="kg-out">—</div>
+    </div>
+    <div class="card">
+      <h3>記錄 B 的 host key (pin)</h3>
+      <div class="row">
+        <button class="act" onclick="pinhost()">pin-host</button>
+        <span class="msg" id="pin-msg"></span>
+      </div>
+      <div class="out" id="pin-out">—</div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-autostart">
+    <div class="card">
+      <h3>開機自啟</h3>
+      <div class="grid">
+        <div>registry (Run 鍵)</div><div id="as-reg">—</div>
+        <div>task (排程器)</div><div id="as-task">—</div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        方式 <select id="as-method"><option value="registry">registry (免 admin)</option><option value="task">task</option></select>
+        模式 <select id="as-mode"><option value="--tray">tray (GUI)</option><option value="--daemon">daemon (無頭)</option></select>
+        <button class="act" onclick="asInstall()">註冊</button>
+        <button class="act ghost" onclick="asUninstall()">移除</button>
+        <span class="msg" id="as-msg"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-logs">
+    <div class="card">
+      <h3>日誌 <button class="act ghost" style="float:right;padding:4px 10px" onclick="loadLogs()">更新</button></h3>
+      <pre class="log" id="logs">—</pre>
+    </div>
+  </section>
+</main>
+<script>
+const T = new URLSearchParams(location.search).get('t') || '';
+const api = (p,opt={}) => fetch(p,{...opt,headers:{...(opt.headers||{}),'X-Token':T}});
+const $ = id => document.getElementById(id);
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  $('tab-'+b.dataset.t).classList.add('active');
+  if(b.dataset.t==='config') loadCfg();
+  if(b.dataset.t==='logs') loadLogs();
+  if(b.dataset.t==='autostart') refreshStatus();
+});
+
+async function refreshStatus(){
+  try{
+    const r = await api('/api/status'); const d = await r.json();
+    $('s-running').textContent = d.running ? '是' : '否';
+    $('s-state').textContent = d.state;
+    $('s-conn').textContent = d.connected ? '是' : '否';
+    $('s-sess').textContent = d.activeSessions;
+    const dot = $('dot');
+    dot.className = 'dot' + (d.state==='CONNECTED'?' on':d.state==='DEGRADED'?' err':d.running?' warn':'');
+    $('st').textContent = d.state + (d.running?'':'（已停止）');
+    if(d.config){
+      $('s-target').textContent = d.config.user+'@'+d.config.host;
+      $('s-transport').textContent = d.config.wssUrl ? ('WSS '+d.config.wssUrl) : '直連';
+    }
+    if(d.autostart){ $('as-reg').textContent=d.autostart.registry?'已註冊':'未註冊'; $('as-task').textContent=d.autostart.task?'已註冊':'未註冊'; }
+  }catch(e){ $('st').textContent='連線管理服務失敗'; }
+}
+async function ctl(a){
+  $('ctl-msg').textContent='…';
+  const r = await api('/api/control?action='+a,{method:'POST'}); const d = await r.json();
+  $('ctl-msg').textContent = d.ok?'OK':(d.error||'失敗'); $('ctl-msg').className='msg '+(d.ok?'ok':'err');
+  refreshStatus();
+}
+async function loadCfg(){ const r=await api('/api/config'); const d=await r.json(); if(d.ok)$('cfg').value=d.text; }
+async function saveCfg(){
+  const r=await api('/api/config',{method:'PUT',body:JSON.stringify({text:$('cfg').value})}); const d=await r.json();
+  $('cfg-msg').textContent = d.ok?(d.note||'已儲存'):(d.error); $('cfg-msg').className='msg '+(d.ok?'ok':'err');
+}
+async function keygen(){
+  $('kg-msg').textContent='…';
+  const r=await api('/api/keygen',{method:'POST'}); const d=await r.json();
+  $('kg-msg').textContent=d.ok?'已產生':(d.error); $('kg-msg').className='msg '+(d.ok?'ok':'err');
+  if(d.ok)$('kg-out').textContent=d.authLine;
+}
+async function pinhost(){
+  $('pin-msg').textContent='連線中…(最多 15s)';
+  const r=await api('/api/pinhost',{method:'POST'}); const d=await r.json();
+  $('pin-msg').textContent=d.ok?'已記錄':(d.error); $('pin-msg').className='msg '+(d.ok?'ok':'err');
+  $('pin-out').textContent=d.ok?d.fingerprint:'—';
+}
+async function asInstall(){
+  const m=$('as-method').value, mode=$('as-mode').value;
+  const r=await api('/api/autostart?action=install&method='+m+'&mode='+encodeURIComponent(mode),{method:'POST'}); const d=await r.json();
+  $('as-msg').textContent=d.ok?'已註冊':(d.error); $('as-msg').className='msg '+(d.ok?'ok':'err'); refreshStatus();
+}
+async function asUninstall(){
+  const r=await api('/api/autostart?action=uninstall',{method:'POST'}); const d=await r.json();
+  $('as-msg').textContent=d.ok?'已移除':(d.error); $('as-msg').className='msg '+(d.ok?'ok':'err'); refreshStatus();
+}
+async function loadLogs(){ const r=await api('/api/logs'); const d=await r.json(); const el=$('logs'); el.textContent=(d.lines||[]).join('\n'); el.scrollTop=el.scrollHeight; }
+
+refreshStatus(); setInterval(refreshStatus, 2000);
+</script>
+</body>
+</html>
