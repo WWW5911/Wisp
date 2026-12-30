@@ -10,6 +10,7 @@ import (
 	"os/exec"
 
 	"lrssh/internal/config"
+	"lrssh/internal/keystore"
 )
 
 // selfExe 回傳本程式執行檔路徑，供 WSS ProxyCommand 自我呼叫。可於測試覆寫。
@@ -21,8 +22,11 @@ var selfExe = func() string {
 	return p
 }
 
-// BuildArgs 依設定組出 ssh 參數（不含程式本身路徑）。
-func BuildArgs(c *config.Config) []string {
+// BuildArgs 依設定組出 ssh 參數（host key 嚴格比對）。
+func BuildArgs(c *config.Config) []string { return buildArgsMode(c, "yes") }
+
+// buildArgsMode 允許指定 StrictHostKeyChecking 模式（yes / accept-new）。
+func buildArgsMode(c *config.Config, hostKeyMode string) []string {
 	bind := "localhost"
 	if c.Server.GatewayPorts {
 		bind = "0.0.0.0"
@@ -34,7 +38,7 @@ func BuildArgs(c *config.Config) []string {
 		"-o", "ExitOnForwardFailure=yes",
 		"-o", "ServerAliveInterval=30",
 		"-o", "ServerAliveCountMax=3",
-		"-o", "StrictHostKeyChecking=yes",
+		"-o", "StrictHostKeyChecking=" + hostKeyMode,
 		"-o", "IdentitiesOnly=yes",
 		"-o", "BatchMode=yes",
 		"-p", fmt.Sprintf("%d", c.Server.Port),
@@ -65,9 +69,54 @@ func BuildArgs(c *config.Config) []string {
 
 // Command 建立 ssh 子行程（尚未啟動）。stderr/stdout 交由呼叫端處理。
 func Command(ctx context.Context, c *config.Config) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, c.SSHPath, BuildArgs(c)...)
+	return command(ctx, c, "yes")
+}
+
+func command(ctx context.Context, c *config.Config, hostKeyMode string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, c.SSHPath, buildArgsMode(c, hostKeyMode)...)
 	hideWindow(cmd) // 背景/GUI 模式下不要閃主控台視窗
 	return cmd
+}
+
+// Prepare 建立 ssh 子行程（host key 嚴格比對），DPAPI 金鑰會先解密到暫存檔。
+// 回傳的 cleanup 必須於行程結束後呼叫，以刪除暫存私鑰。
+func Prepare(ctx context.Context, c *config.Config) (*exec.Cmd, func(), error) {
+	return prepare(ctx, c, "yes")
+}
+
+// PreparePin 同 Prepare，但以 accept-new 記錄尚未 pin 的 host key（首次 pinning 用）。
+func PreparePin(ctx context.Context, c *config.Config) (*exec.Cmd, func(), error) {
+	return prepare(ctx, c, "accept-new")
+}
+
+func prepare(ctx context.Context, c *config.Config, hostKeyMode string) (cmd *exec.Cmd, cleanup func(), err error) {
+	cleanup = func() {}
+	eff := c
+
+	if c.Server.IdentityDPAPI != "" {
+		plain, derr := keystore.LoadDecrypted(c.Server.IdentityDPAPI)
+		if derr != nil {
+			return nil, cleanup, fmt.Errorf("解密私鑰失敗: %w", derr)
+		}
+		f, ferr := os.CreateTemp("", "lrssh-key-")
+		if ferr != nil {
+			return nil, cleanup, ferr
+		}
+		name := f.Name()
+		if _, werr := f.Write(plain); werr != nil {
+			f.Close()
+			os.Remove(name)
+			return nil, cleanup, werr
+		}
+		f.Close()
+		cleanup = func() { os.Remove(name) }
+
+		cp := *c // 淺層複製：僅覆寫 IdentityFile 指向暫存私鑰
+		cp.Server.IdentityFile = name
+		eff = &cp
+	}
+
+	return command(ctx, eff, hostKeyMode), cleanup, nil
 }
 
 // Describe 回傳可讀的命令字串（供日誌/除錯）。

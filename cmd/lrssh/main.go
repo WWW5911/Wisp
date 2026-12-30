@@ -19,13 +19,18 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
+	"time"
 
 	"lrssh/internal/config"
 	"lrssh/internal/gui"
+	"lrssh/internal/keystore"
 	"lrssh/internal/schedule"
+	"lrssh/internal/sshrunner"
 	"lrssh/internal/supervisor"
 	"lrssh/internal/transport"
 )
@@ -36,6 +41,8 @@ func main() {
 		daemon   = flag.Bool("daemon", false, "A 端：啟動守護行程（無頭）")
 		tray     = flag.Bool("tray", false, "A 端：啟動系統匣 GUI（含守護）")
 		doInit   = flag.Bool("init", false, "產生範例設定檔後結束")
+		keygen   = flag.Bool("keygen", false, "產生 ed25519 金鑰（DPAPI 加密存放）並印出 B 端 authorized_keys 行")
+		pinHost  = flag.Bool("pin-host", false, "首次連線以 accept-new 記錄 B 的 host key 並印出指紋")
 		wstunnel = flag.Bool("wstunnel", false, "A 端：作為 ssh ProxyCommand 的 WSS 轉接")
 		insecure = flag.Bool("insecure", false, "WSS 略過 TLS 憑證驗證（僅測試）")
 
@@ -58,6 +65,10 @@ func main() {
 	switch {
 	case *doInit:
 		runInit(*cfgPath, logger)
+	case *keygen:
+		runKeygen(*cfgPath, logger)
+	case *pinHost:
+		runPinHost(*cfgPath, logger)
 	case *install:
 		mode := "--daemon"
 		if *tray {
@@ -115,6 +126,71 @@ func prepare(path string, logger *log.Logger) (*config.Config, schedule.Schedule
 		logger.Printf("排程已啟用: %q", cfg.Schedule.OpenCron)
 	}
 	return cfg, sched, supervisor.New(cfg, logger)
+}
+
+func runKeygen(cfgPath string, logger *log.Logger) {
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		logger.Fatalf("設定載入失敗（請先 lrssh --init）: %v", err)
+	}
+	dest := cfg.Server.IdentityDPAPI
+	if dest == "" {
+		dest = "./keys/id_ed25519.dpapi"
+	}
+	if _, err := os.Stat(dest); err == nil {
+		logger.Fatalf("金鑰已存在，拒絕覆寫: %s", dest)
+	}
+
+	comment := fmt.Sprintf("lrssh %s@%s", cfg.Server.User, cfg.Server.Host)
+	priv, pub, err := keystore.GenerateEd25519(cfg.SSHKeygenPath(), comment)
+	if err != nil {
+		logger.Fatalf("產生金鑰失敗: %v", err)
+	}
+	if err := keystore.SaveEncrypted(dest, priv); err != nil {
+		logger.Fatalf("加密存放私鑰失敗: %v", err)
+	}
+
+	pubPath := strings.TrimSuffix(dest, ".dpapi") + ".pub"
+	if err := os.WriteFile(pubPath, pub, 0o644); err != nil {
+		logger.Fatalf("寫入公鑰失敗: %v", err)
+	}
+
+	fmt.Printf("已產生金鑰：\n  私鑰(DPAPI 加密): %s\n  公鑰:            %s\n\n", dest, pubPath)
+	fmt.Printf("請確認設定檔 server.identity_dpapi = %q\n\n", dest)
+	fmt.Printf("在 B 端 %s 的 ~/.ssh/authorized_keys 加入下列一行：\n\n%s\n",
+		cfg.Server.User, keystore.AuthorizedKeysLine(pub))
+}
+
+func runPinHost(cfgPath string, logger *log.Logger) {
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		logger.Fatalf("設定載入失敗: %v", err)
+	}
+	if cfg.Server.KnownHostsFile == "" {
+		logger.Fatalf("請先於設定檔設定 server.known_hosts_file")
+	}
+	if dir := filepath.Dir(cfg.Server.KnownHostsFile); dir != "" {
+		_ = os.MkdirAll(dir, 0o700)
+	}
+
+	logger.Printf("連線 %s 以記錄 host key（accept-new，最多等 15s）…", cfg.Server.Host)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	cmd, cleanup, err := sshrunner.PreparePin(ctx, cfg)
+	if err != nil {
+		logger.Fatalf("準備連線失敗: %v", err)
+	}
+	defer cleanup()
+	_ = cmd.Run() // 認證可能因 B 尚未加入公鑰而失敗，但 host key 於 KEX 階段即已記錄
+
+	kg := cfg.SSHKeygenPath()
+	if exec.Command(kg, "-F", cfg.Server.Host, "-f", cfg.Server.KnownHostsFile).Run() != nil {
+		logger.Fatalf("未能記錄 host key（B 是否可連線？傳輸設定是否正確？）")
+	}
+	out, _ := exec.Command(kg, "-l", "-F", cfg.Server.Host, "-f", cfg.Server.KnownHostsFile).CombinedOutput()
+	fmt.Printf("已記錄 host key 至 %s：\n%s\n請帶外核對上述指紋無誤後，再執行 --daemon（之後將嚴格比對）。\n",
+		cfg.Server.KnownHostsFile, strings.TrimSpace(string(out)))
 }
 
 func runDaemon(path string, logger *log.Logger) {

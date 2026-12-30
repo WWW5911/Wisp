@@ -156,7 +156,8 @@ reconnect:
 - [x] `schedule`：內部 cron 排程開啟 + 登入自啟（registry 免 admin / task 選用）。
 - [x] `gui`：systray 狀態 + 使用中 session 顯示（F1/F4）；windowsgui 子系統免閃窗 +
       AttachConsole 保留 CLI；ssh 子行程 CREATE_NO_WINDOW。
-- [ ] 金鑰管理：產生/DPAPI 加密存放、known_hosts pinning 流程。
+- [x] 金鑰管理：`--keygen`（ssh-keygen 產 ed25519 + DPAPI 加密存放 + authorized_keys 行）、
+      執行時解密到暫存檔、`--pin-host`（accept-new 記錄 host key + 指紋）。
 - [ ] daemon 單一實例鎖（具名 mutex）。
 - [ ] 真 ssh-over-WSS 端到端測試（需 sshd；見 server/README.md §5）。
 - [ ] tray 圖示/選單的桌面目視驗證（無頭環境無法確認）。

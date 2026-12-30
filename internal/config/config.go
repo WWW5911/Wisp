@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 )
 
@@ -27,6 +28,9 @@ type Server struct {
 	Port           int    `json:"port"`  // B 的 ssh 埠；WSS 模式下此值僅供 known_hosts 標示
 	User           string `json:"user"`
 	IdentityFile   string `json:"identity_file,omitempty"`
+	// IdentityDPAPI 若設定，私鑰以 DPAPI 加密存放於此路徑；執行時解密到暫存檔供 ssh 使用。
+	// 優先於 IdentityFile。以 lrssh --keygen 產生。
+	IdentityDPAPI  string `json:"identity_dpapi,omitempty"`
 	KnownHostsFile string `json:"known_hosts_file,omitempty"`
 	// GatewayPorts 為 true 時以 0.0.0.0 綁定（需 B 端 sshd 允許）；
 	// 預設 false → localhost 綁定（較安全，B 本機 ssh 連入即可）。
@@ -138,6 +142,19 @@ func DefaultSSHPath() string {
 	return "ssh"
 }
 
+// SSHKeygenPath 依 ssh 路徑推得同目錄的 ssh-keygen 路徑。
+func (c *Config) SSHKeygenPath() string {
+	dir := filepath.Dir(c.SSHPath)
+	name := "ssh-keygen"
+	if runtime.GOOS == "windows" {
+		name = "ssh-keygen.exe"
+	}
+	if dir == "." || dir == "" {
+		return name
+	}
+	return filepath.Join(dir, name)
+}
+
 // Sample 產生範例設定內容。
 func Sample() []byte {
 	c := Config{
@@ -145,7 +162,8 @@ func Sample() []byte {
 			Host:           "b.example.com",
 			Port:           22,
 			User:           "tunnel",
-			IdentityFile:   "./keys/id_ed25519",
+			IdentityFile:   "",
+			IdentityDPAPI:  "./keys/id_ed25519.dpapi",
 			KnownHostsFile: "./keys/known_hosts",
 			GatewayPorts:   false,
 			WSSURL:         "wss://b.example.com/tunnel",

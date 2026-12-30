@@ -28,6 +28,8 @@ go build -ldflags "-s -w -H windowsgui" -o bin\lrssh-tray.exe ./cmd/lrssh
 | 命令 | 說明 |
 |------|------|
 | `lrssh --init [-config p]` | 產生範例設定檔 |
+| `lrssh --keygen [-config p]` | 產生 ed25519 金鑰（私鑰 DPAPI 加密）＋印出 B 端 authorized_keys 行 |
+| `lrssh --pin-host [-config p]` | 首次記錄 B 的 host key（accept-new）並印出指紋供帶外核對 |
 | `lrssh --daemon [-config p]` | 啟動無頭守護（WSS 偽裝 + 重連 + 閒置關閉 + 排程） |
 | `lrssh-tray --tray [-config p]` | 啟動系統匣 GUI（含守護）|
 | `lrssh --install [--tray] [--method registry\|task]` | 註冊登入自啟 |
@@ -39,17 +41,26 @@ go build -ldflags "-s -w -H windowsgui" -o bin\lrssh-tray.exe ./cmd/lrssh
 ## A 端快速上手
 
 ```powershell
+# 1) 產生設定並編輯（server.wss_url、user、host、known_hosts_file、forwards）
 lrssh --init -config lrssh.json
-# 編輯 lrssh.json：server.wss_url、user、identity_file、known_hosts_file、forwards
 notepad lrssh.json
 
-# 前景試跑
+# 2) 產生金鑰（私鑰以 DPAPI 加密存放），把印出的 authorized_keys 行貼到 B 端
+lrssh --keygen -config lrssh.json
+
+# 3) 記錄並核對 B 的 host key 指紋
+lrssh --pin-host -config lrssh.json
+
+# 4) 前景試跑
 lrssh --daemon -config lrssh.json      # 看到 state -> CONNECTED 即通
 
-# 滿意後：GUI + 登入自啟
+# 5) 滿意後：GUI + 登入自啟
 lrssh-tray.exe --install --tray -config C:\path\lrssh.json
 lrssh-tray.exe --tray -config C:\path\lrssh.json   # 本次先手動開
 ```
+
+> 金鑰由 DPAPI 綁定「當前 Windows 使用者＋本機」加密，換機或換帳號無法解密，需重新 `--keygen`。
+> 執行時私鑰才短暫解密到暫存檔供 ssh 使用，結束即刪。
 
 ### 設定重點（lrssh.json）
 

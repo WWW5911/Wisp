@@ -157,7 +157,11 @@ func (s *Supervisor) runOnce(parent context.Context) (idleClosed bool, err error
 	runCtx, cancel := context.WithCancel(parent)
 	defer cancel()
 
-	cmd := sshrunner.Command(runCtx, s.cfg)
+	cmd, cleanup, perr := sshrunner.Prepare(runCtx, s.cfg)
+	if perr != nil {
+		return false, perr
+	}
+	defer cleanup()
 	s.log.Printf("exec: %s", sshrunner.Describe(s.cfg))
 
 	stderr, _ := cmd.StderrPipe()
