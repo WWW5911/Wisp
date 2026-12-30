@@ -370,18 +370,35 @@ func (s *Server) handleDeployGuide(w http.ResponseWriter, r *http.Request) {
 
 func itoa(n int) string { return fmt.Sprintf("%d", n) }
 
-// probeB 以 3 秒逾時探測 B 端 https 是否就緒（憑證需有效）。
-func probeB(domain string) bool {
-	if domain == "" {
+// probeB 以 TCP 連線探測 B 端 :443（或 WSS 指定埠）是否可達。
+// 用可達性而非 HTTP，容忍自簽憑證、避免阻塞過久。
+func probeB(hostport string) bool {
+	if hostport == "" {
 		return false
 	}
-	c := &http.Client{Timeout: 3 * time.Second}
-	resp, err := c.Get("https://" + domain + "/")
+	c, err := net.DialTimeout("tcp", hostport, 2*time.Second)
 	if err != nil {
 		return false
 	}
-	resp.Body.Close()
+	c.Close()
 	return true
+}
+
+// wssTarget 由設定推得要探測的 host:port。
+func wssTarget(cfg *config.Config, domain string) string {
+	if cfg.Server.WSSURL != "" {
+		if u, e := url.Parse(cfg.Server.WSSURL); e == nil && u.Host != "" {
+			h := u.Host
+			if !strings.Contains(h, ":") {
+				h += ":443"
+			}
+			return h
+		}
+	}
+	if domain == "" {
+		return ""
+	}
+	return domain + ":443"
 }
 
 func keyPresent(cfg *config.Config) bool {
@@ -429,8 +446,12 @@ func (s *Server) handleProgress(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	bReady := domain != "" && probeB(domain)
-	pinned := cfgOK && hostPinned(cfg)
+	bReady := false
+	pinned := false
+	if cfgOK {
+		bReady = probeB(wssTarget(cfg, domain))
+		pinned = hostPinned(cfg)
+	}
 
 	steps := []pstep{
 		{"config", "設定連線目標", userSet},

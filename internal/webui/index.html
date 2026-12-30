@@ -6,167 +6,178 @@
 <title>Wisp 管理主控台</title>
 <style>
   :root{
-    --bg:#0e1014;--panel:#171a21;--panel2:#1d222b;--line:#2b313c;--fg:#eef1f5;--mut:#aab2c0;
-    --acc:#46c97a;--acc2:#2f8f56;--warn:#e7b24a;--err:#e86a6a;--focus:#7cc5ff;
-    --r:12px;
+    --bg:#0e1014;--panel:#171a21;--panel2:#1d222b;--line:#2b313c;--fg:#eef1f5;--mut:#aeb6c3;
+    --acc:#4fd086;--acc-d:#1f7a46;--warn:#e7b24a;--err:#f08a8a;--focus:#8fd0ff;
+    --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px;
+    --r:12px;--r-sm:8px;
+    --f-xl:20px;--f-lg:15px;--f-md:14px;--f-sm:13px;--f-xs:12px;
   }
   *{box-sizing:border-box}
-  body{margin:0;font:14.5px/1.55 "Segoe UI",system-ui,"Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--fg)}
-  a{color:#7cc5ff}
-  button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-  header{display:flex;align-items:center;gap:12px;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--panel)}
-  .brand{display:flex;flex-direction:column}
-  .brand b{font-size:17px;letter-spacing:.3px}
-  .brand span{font-size:11.5px;color:var(--mut)}
-  .pill{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-weight:600}
-  .pill .ic{font-size:15px;line-height:1}
+  body{margin:0;font:var(--f-md)/1.55 "Segoe UI",system-ui,"Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--fg)}
+  :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:3px}
+  .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);border:0}
+  header{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-4) var(--sp-5);border-bottom:1px solid var(--line);background:var(--panel)}
+  .brand b{font-size:17px;letter-spacing:.3px;display:block}
+  .brand span{font-size:var(--f-xs);color:var(--mut)}
+  .pill{margin-left:auto;display:flex;align-items:center;gap:var(--sp-2);background:var(--panel2);border:1px solid var(--line);padding:6px 13px;border-radius:999px;font-weight:600;font-size:var(--f-sm)}
   .pill.s-on{color:var(--acc);border-color:#2f6b47}
   .pill.s-mid{color:var(--warn);border-color:#6b5a2f}
-  .pill.s-off{color:var(--mut)}
-  .pill.s-err{color:var(--err);border-color:#6b2f2f}
-  .adv-link{margin-left:14px;color:var(--mut);font-size:13px;background:none;border:none;cursor:pointer}
-  .banner{display:flex;align-items:center;gap:12px;margin:0;padding:12px 22px;background:linear-gradient(90deg,#17241c,#171a21);border-bottom:1px solid var(--line)}
+  .pill.s-off{color:var(--mut)} .pill.s-err{color:var(--err);border-color:#6b2f2f}
+  .adv-link{margin-left:var(--sp-3);color:var(--mut);font-size:var(--f-sm);background:none;border:none;cursor:pointer;padding:6px 8px;border-radius:var(--r-sm)}
+  .adv-link:hover{background:var(--panel2);color:var(--fg)}
+  .banner{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-5);background:linear-gradient(90deg,#16241b,#171a21);border-bottom:1px solid var(--line)}
   .banner .k{color:var(--acc);font-weight:700}
   .banner button{margin-left:auto}
-  main{padding:26px 22px;max-width:860px;margin:0 auto}
-  .btn{background:var(--acc2);color:#fff;border:1px solid var(--acc);padding:9px 18px;border-radius:9px;cursor:pointer;font-size:14.5px;font-weight:600}
-  .btn:hover{background:var(--acc)}
-  .btn:disabled{opacity:.45;cursor:not-allowed}
+  main{padding:var(--sp-6) var(--sp-5);max-width:860px;margin:0 auto}
+  .btn{background:var(--acc);color:#06230f;border:none;padding:9px 18px;border-radius:var(--r-sm);cursor:pointer;font-size:var(--f-md);font-weight:700;transition:filter .15s,transform .05s,background .15s}
+  .btn:hover{filter:brightness(1.07)} .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
   .btn.ghost{background:none;border:1px solid var(--line);color:var(--fg);font-weight:500}
-  .btn.ghost:hover{background:var(--panel2)}
-  .btn.sm{padding:4px 12px;font-size:13px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin-bottom:16px}
-  .hint{color:var(--mut);font-size:13px}
-  .msg{font-size:13px}.msg.ok{color:var(--acc)}.msg.err{color:var(--err)}.msg.wait{color:var(--warn)}
-  label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
-  input[type=text],input[type=number]{width:100%;background:#0b0e12;border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:9px 11px;font-size:14px}
-  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  pre.code{background:#0a0c10;border:1px solid var(--line);border-radius:8px;padding:12px;margin:0;white-space:pre-wrap;word-break:break-all;font:12.5px/1.5 Consolas,monospace;color:#cfe3ff}
-  .codewrap{position:relative;margin-top:8px}
-  .codewrap .cpy{position:absolute;right:8px;top:8px}
+  .btn.ghost:hover{background:var(--panel2);filter:none}
+  .btn.sm{padding:5px 12px;font-size:var(--f-sm)}
+  .btn .spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:6px;vertical-align:-2px;animation:spin .7s linear infinite}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-5);margin-bottom:var(--sp-4);box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+  .card h3{margin:0 0 var(--sp-3);font-size:var(--f-lg);font-weight:600}
+  .hint{color:var(--mut);font-size:var(--f-sm)}
+  .msg{font-size:var(--f-sm)}.msg.ok{color:var(--acc)}.msg.err{color:var(--err)}.msg.wait{color:var(--warn)}
+  label{display:block;font-size:var(--f-sm);color:var(--mut);margin:var(--sp-3) 0 var(--sp-1)}
+  input[type=text],input[type=number]{width:100%;background:#0b0e12;border:1px solid var(--line);color:var(--fg);border-radius:var(--r-sm);padding:9px 11px;font-size:var(--f-md)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4)}
+  .row{display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center;margin-top:var(--sp-3)}
+  pre.code{background:#0a0c10;border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--sp-3);margin:0;white-space:pre-wrap;word-break:break-all;font:12.5px/1.5 Consolas,monospace;color:#cfe3ff}
+  .codewrap{position:relative;margin-top:var(--sp-2)}
+  .codewrap .cpy{position:absolute;right:var(--sp-2);top:var(--sp-2)}
   /* stepper */
   .stepper{list-style:none;margin:0;padding:0}
-  .step{border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;background:var(--panel);overflow:hidden}
-  .step-head{display:flex;align-items:center;gap:12px;padding:15px 18px;cursor:pointer}
-  .step .num{width:26px;height:26px;flex:none;border-radius:50%;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--mut)}
+  .step{border:1px solid var(--line);border-radius:var(--r);margin-bottom:var(--sp-3);background:var(--panel);overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+  .step-head{display:flex;align-items:center;gap:var(--sp-3);padding:15px 18px;cursor:pointer;width:100%;background:none;border:none;color:var(--fg);font:inherit;text-align:left}
+  .step-head:hover{background:var(--panel2)}
+  .step .num{width:26px;height:26px;flex:none;border-radius:50%;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:var(--f-sm);color:var(--mut);transition:background .2s,color .2s}
   .step .st-title{font-weight:600}
-  .step .st-tag{margin-left:auto;font-size:12px;color:var(--mut)}
-  .step-body{display:none;padding:0 18px 18px 56px}
-  .step.current{border-color:var(--acc2);box-shadow:0 0 0 1px var(--acc2) inset}
-  .step.current .step-body{display:block}
-  .step.current .num{background:var(--acc2);border-color:var(--acc);color:#fff}
-  .step.done .num{background:var(--acc);border-color:var(--acc);color:#07140c}
+  .step .st-tag{margin-left:auto;font-size:var(--f-xs);color:var(--mut)}
+  .step-body{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .28s ease,opacity .2s ease}
+  .step-body>.inner{overflow:hidden;padding:0 18px 0 56px}
+  .step.current{border-color:var(--acc-d);border-left:3px solid var(--acc)}
+  .step.current .step-body{grid-template-rows:1fr;opacity:1}
+  .step.current .step-body>.inner{padding-bottom:18px}
+  .step.current .num{background:var(--acc-d);border-color:var(--acc);color:#fff}
+  .step.done .num{background:var(--acc);border-color:var(--acc);color:#06230f}
+  .step.done .num.just{animation:tick .4s ease}
   .step.done .st-tag{color:var(--acc)}
   .step.locked{opacity:.5}
   .step.locked .step-head{cursor:not-allowed}
   /* dashboard */
-  .bigstatus{display:flex;align-items:center;gap:16px;padding:22px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel);margin-bottom:16px}
+  .bigstatus{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-5);border-radius:var(--r);border:1px solid var(--line);background:var(--panel);margin-bottom:var(--sp-4);position:relative;overflow:hidden}
   .bigstatus .ring{width:54px;height:54px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:26px;border:2px solid var(--line)}
   .bigstatus.s-on .ring{border-color:var(--acc);color:var(--acc);box-shadow:0 0 18px -4px var(--acc)}
   .bigstatus.s-mid .ring{border-color:var(--warn);color:var(--warn)}
   .bigstatus.s-err .ring{border-color:var(--err);color:var(--err)}
-  .bigstatus .big{font-size:20px;font-weight:700}
-  .bigstatus .sub{color:var(--mut);font-size:13px}
-  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
-  .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
-  .stat .n{font-size:20px;font-weight:700}.stat .l{color:var(--mut);font-size:12px}
-  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-  details.adv{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
-  details.adv>summary{cursor:pointer;color:var(--mut);font-size:13px;list-style:none}
+  .bigstatus .big{font-size:var(--f-xl);font-weight:700}
+  .bigstatus .sub{color:var(--mut);font-size:var(--f-sm);margin-top:2px}
+  .bigstatus.cele::after{content:"";position:absolute;left:44px;top:50%;width:54px;height:54px;border-radius:50%;border:2px solid var(--acc);transform:translate(-50%,-50%);animation:ripple .7s ease-out}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-3);margin-bottom:var(--sp-4)}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-4)}
+  .stat .n{font-size:var(--f-xl);font-weight:700}.stat .l{color:var(--mut);font-size:var(--f-xs);margin-top:var(--sp-1)}
+  details.adv{margin-top:var(--sp-5);border-top:1px solid var(--line);padding-top:var(--sp-3)}
+  details.adv>summary{cursor:pointer;color:var(--mut);font-size:var(--f-sm);list-style:none}
   details.adv>summary::-webkit-details-marker{display:none}
-  textarea{width:100%;min-height:240px;background:#0a0c10;color:#cfe;border:1px solid var(--line);border-radius:8px;padding:11px;font:12.5px/1.5 Consolas,monospace}
-  pre.log{background:#0a0c10;border:1px solid var(--line);border-radius:8px;padding:11px;height:300px;overflow:auto;white-space:pre-wrap;font:12px/1.5 Consolas,monospace;color:#bcd}
+  textarea{width:100%;min-height:240px;background:#0a0c10;color:#cfe;border:1px solid var(--line);border-radius:var(--r-sm);padding:11px;font:12.5px/1.5 Consolas,monospace}
+  pre.log{background:#0a0c10;border:1px solid var(--line);border-radius:var(--r-sm);padding:11px;height:300px;overflow:auto;white-space:pre-wrap;font:12px/1.5 Consolas,monospace;color:#bcd}
   .hide{display:none!important}
-  .cele{animation:pop .5s ease}
-  @keyframes pop{0%{transform:scale(.96);opacity:.4}100%{transform:scale(1);opacity:1}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes tick{0%{transform:scale(1)}50%{transform:scale(1.18)}100%{transform:scale(1)}}
+  @keyframes ripple{from{opacity:.6;width:54px;height:54px}to{opacity:0;width:150px;height:150px}}
+  @keyframes pop{0%{transform:scale(.97);opacity:.5}100%{transform:scale(1);opacity:1}}
+  .cele .big{animation:pop .5s ease}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><b>Wisp</b><span>把資料悄悄送回家的安全通道</span></div>
-  <div class="pill s-off" id="pill" role="status" aria-live="polite"><span class="ic" id="pill-ic">○</span><span id="pill-tx">載入中…</span></div>
-  <button class="adv-link" id="adv-toggle" aria-label="切換進階檢視">進階 ▾</button>
+  <div class="pill s-off" id="pill" role="status" aria-live="polite"><span class="ic" id="pill-ic" aria-hidden="true">○</span><span id="pill-tx">載入中…</span></div>
+  <button class="adv-link" id="adv-toggle" aria-expanded="false">進階 ▾</button>
 </header>
-<div class="banner hide" id="banner">
+<div class="banner hide" id="banner" role="status" aria-live="polite">
   <span>下一步：<span class="k" id="banner-tx">—</span></span>
   <button class="btn sm" id="banner-go">前往</button>
 </div>
+<span class="sr" id="sr-live" aria-live="polite"></span>
 
 <main>
-  <!-- 設定精靈 -->
   <section id="view-setup">
+    <div class="row hide" id="setup-back" style="margin:0 0 var(--sp-4)"><button class="btn ghost sm" onclick="backToDash()">← 返回儀表板（已連線）</button></div>
     <ol class="stepper" id="stepper">
       <li class="step" data-step="config">
-        <div class="step-head"><span class="num">1</span><span class="st-title">設定連線目標</span><span class="st-tag"></span></div>
-        <div class="step-body">
+        <button class="step-head" type="button" aria-expanded="false" aria-controls="body-config"><span class="num" aria-hidden="true">1</span><span class="st-title">設定連線目標</span><span class="st-tag"></span></button>
+        <div class="step-body" id="body-config"><div class="inner">
           <div class="hint">填寫有固定 IP 的 B 端（Mac）資訊。金鑰與主機記錄路徑會自動設定，你不用碰。</div>
           <div class="two">
-            <div><label>B 端網域或 IP</label><input type="text" id="f-host" placeholder="mac.example.com"></div>
-            <div><label>B 端登入帳號</label><input type="text" id="f-user" placeholder="user"></div>
+            <div><label for="f-host">B 端網域或 IP</label><input type="text" id="f-host" placeholder="mac.example.com"></div>
+            <div><label for="f-user">B 端登入帳號</label><input type="text" id="f-user" placeholder="user"></div>
           </div>
-          <label>WSS 網址（偽裝成 HTTPS；留空則直連 SSH）</label>
+          <label for="f-wss">WSS 網址（偽裝成 HTTPS；留空則直連 SSH）</label>
           <input type="text" id="f-wss" placeholder="wss://mac.example.com/tunnel">
           <div class="two">
-            <div><label>B 端對外埠（反向）</label><input type="number" id="f-remote" value="7022"></div>
-            <div><label>接回本機的埠</label><input type="number" id="f-local" value="22"></div>
+            <div><label for="f-remote">B 端對外埠（反向）</label><input type="number" id="f-remote" value="7022"></div>
+            <div><label for="f-local">接回本機的埠</label><input type="number" id="f-local" value="22"></div>
           </div>
-          <div class="row" style="margin-top:14px"><button class="btn" onclick="saveSetup()">儲存並繼續</button><span class="msg" id="m-config"></span></div>
-        </div>
+          <div class="row"><button class="btn" id="b-config" onclick="saveSetup()">儲存並繼續</button><span class="msg" id="m-config"></span></div>
+        </div></div>
       </li>
 
       <li class="step" data-step="key">
-        <div class="step-head"><span class="num">2</span><span class="st-title">產生這台電腦的身分金鑰</span><span class="st-tag"></span></div>
-        <div class="step-body">
-          <div class="hint">金鑰私密部分會以 Windows 帳號加密保存，只有你這台電腦能用。</div>
-          <div class="row" style="margin-top:12px"><button class="btn" onclick="doKeygen()">產生金鑰</button><span class="msg" id="m-key"></span></div>
+        <button class="step-head" type="button" aria-expanded="false" aria-controls="body-key"><span class="num" aria-hidden="true">2</span><span class="st-title">產生這台電腦的身分金鑰</span><span class="st-tag"></span></button>
+        <div class="step-body" id="body-key"><div class="inner">
+          <div class="hint">金鑰私密部分會以你的 Windows 帳號加密保存，只有這台電腦能用。</div>
+          <div class="row"><button class="btn" id="b-key" onclick="doKeygen()">產生金鑰</button><span class="msg" id="m-key"></span></div>
           <div id="key-out" class="hide">
-            <div class="hint" style="margin-top:12px">把下面這行加到 B 端帳號的授權清單（下一步的指令會用到）：</div>
-            <div class="codewrap"><button class="btn ghost sm cpy" data-copy="#authline">複製</button><pre class="code" id="authline"></pre></div>
+            <div class="hint" style="margin-top:var(--sp-3)">把下面這行加到 B 端帳號的授權清單（下一步指令會用到）：</div>
+            <div class="codewrap"><button class="btn ghost sm cpy" data-copy="#authline" aria-label="複製授權公鑰">複製</button><pre class="code" id="authline"></pre></div>
           </div>
-        </div>
+        </div></div>
       </li>
 
       <li class="step" data-step="deployB">
-        <div class="step-head"><span class="num">3</span><span class="st-title">在 Mac（B 端）完成部署</span><span class="st-tag"></span></div>
-        <div class="step-body">
-          <div class="hint">依你的設定自動產生指令，每段可一鍵複製。做完按「檢查 B 端」，介面會自動確認。</div>
+        <button class="step-head" type="button" aria-expanded="false" aria-controls="body-deployB"><span class="num" aria-hidden="true">3</span><span class="st-title">在 Mac（B 端）完成部署</span><span class="st-tag"></span></button>
+        <div class="step-body" id="body-deployB"><div class="inner">
+          <div class="hint">依你的設定自動產生指令，每段可一鍵複製。做完按「檢查 B 端」，介面會自動確認；若你確定已完成也可手動略過。</div>
           <div id="deploy-steps"></div>
-          <div class="row" style="margin-top:12px"><button class="btn" onclick="checkB()">檢查 B 端是否就緒</button><span class="msg" id="m-b"></span></div>
-        </div>
+          <div class="row"><button class="btn" id="b-checkb" onclick="checkB()">檢查 B 端是否就緒</button><button class="btn ghost sm" onclick="skipB()">我已完成，手動略過</button><span class="msg" id="m-b"></span></div>
+        </div></div>
       </li>
 
       <li class="step" data-step="pin">
-        <div class="step-head"><span class="num">4</span><span class="st-title">核對 B 端身分</span><span class="st-tag"></span></div>
-        <div class="step-body">
-          <div class="hint">首次連線記住 B 的身分指紋，之後嚴格比對，防止被冒充。請與 Mac 上看到的指紋核對一致。</div>
-          <div class="row" style="margin-top:12px"><button class="btn" onclick="doPin()">記錄並顯示指紋</button><span class="msg" id="m-pin"></span></div>
+        <button class="step-head" type="button" aria-expanded="false" aria-controls="body-pin"><span class="num" aria-hidden="true">4</span><span class="st-title">核對 B 端身分</span><span class="st-tag"></span></button>
+        <div class="step-body" id="body-pin"><div class="inner">
+          <div class="hint">首次連線記住 B 的身分指紋，之後嚴格比對，防止被冒充。可在 Mac 執行 <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> 查看對方指紋，與下方核對一致。</div>
+          <div class="row"><button class="btn" id="b-pin" onclick="doPin()">記錄並顯示指紋</button><span class="msg" id="m-pin"></span></div>
           <div class="codewrap hide" id="pin-wrap"><pre class="code" id="pin-out"></pre></div>
-        </div>
+        </div></div>
       </li>
 
       <li class="step" data-step="connect">
-        <div class="step-head"><span class="num">5</span><span class="st-title">建立連線</span><span class="st-tag"></span></div>
-        <div class="step-body">
+        <button class="step-head" type="button" aria-expanded="false" aria-controls="body-connect"><span class="num" aria-hidden="true">5</span><span class="st-title">建立連線</span><span class="st-tag"></span></button>
+        <div class="step-body" id="body-connect"><div class="inner">
           <div class="hint">一切就緒，建立反向通道。</div>
-          <div class="row" style="margin-top:12px"><button class="btn" onclick="doConnect()">立即連線</button><span class="msg" id="m-conn"></span></div>
-        </div>
+          <div class="row"><button class="btn" id="b-conn" onclick="doConnect()">立即連線</button><span class="msg" id="m-conn"></span></div>
+        </div></div>
       </li>
     </ol>
   </section>
 
-  <!-- 監控儀表板 -->
   <section id="view-dash" class="hide">
     <div class="bigstatus s-off" id="dash-big">
-      <div class="ring" id="dash-ic">○</div>
-      <div><div class="big" id="dash-title">—</div><div class="sub" id="dash-sub"></div></div>
+      <div class="ring" id="dash-ic" aria-hidden="true">○</div>
+      <div><div class="big" id="dash-title" tabindex="-1">—</div><div class="sub" id="dash-sub"></div></div>
     </div>
     <div class="stats">
       <div class="stat"><div class="n" id="d-sess">0</div><div class="l">使用中連線</div></div>
       <div class="stat"><div class="n" id="d-target">—</div><div class="l">目標</div></div>
       <div class="stat"><div class="n" id="d-trans">—</div><div class="l">傳輸方式</div></div>
     </div>
-    <div class="card" id="dash-done">
-      <h3 style="margin:0 0 8px">如何開始備份</h3>
+    <div class="card">
+      <h3>如何開始備份</h3>
       <div class="hint" id="dash-backup">—</div>
     </div>
     <div class="row">
@@ -178,23 +189,22 @@
     </div>
   </section>
 
-  <!-- 進階抽屜（隨時可用） -->
   <details class="adv" id="adv">
-    <summary>進階：原始設定、金鑰、開機自啟、日誌</summary>
-    <div class="card" style="margin-top:12px">
-      <h3 style="margin:0 0 8px">原始設定檔</h3>
-      <textarea id="cfg" spellcheck="false"></textarea>
-      <div class="row" style="margin-top:8px"><button class="btn sm" onclick="saveCfg()">儲存</button><button class="btn ghost sm" onclick="loadCfg()">重載</button><span class="msg" id="m-cfg"></span></div>
+    <summary>進階：原始設定、開機自啟、日誌</summary>
+    <div class="card" style="margin-top:var(--sp-3)">
+      <h3>原始設定檔</h3>
+      <textarea id="cfg" spellcheck="false" aria-label="原始設定檔 JSON"></textarea>
+      <div class="row"><button class="btn sm" onclick="saveCfg()">儲存</button><button class="btn ghost sm" onclick="loadCfg()">重載</button><span class="msg" id="m-cfg"></span></div>
     </div>
     <div class="card">
-      <h3 style="margin:0 0 8px">開機自啟</h3>
+      <h3>開機自啟</h3>
       <div class="row"><span class="hint">狀態：<span id="as-state">—</span></span>
         <button class="btn sm" onclick="asInstall()">註冊（登入自啟）</button>
         <button class="btn ghost sm" onclick="asUninstall()">移除</button><span class="msg" id="m-as"></span></div>
     </div>
     <div class="card">
-      <h3 style="margin:0 0 8px">日誌 <button class="btn ghost sm" style="float:right" onclick="loadLogs()">更新</button></h3>
-      <pre class="log" id="logs">—</pre>
+      <h3>日誌 <button class="btn ghost sm" style="float:right" onclick="loadLogs()">更新</button></h3>
+      <pre class="log" id="logs" aria-label="執行日誌">—</pre>
     </div>
   </details>
 </main>
@@ -204,129 +214,143 @@ const T = new URLSearchParams(location.search).get('t') || '';
 const api = (p,opt={}) => fetch(p,{...opt,headers:{...(opt.headers||{}),'X-Token':T}});
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
-const STATE = {CONNECTED:['已連線','✓','s-on'],OPENING:['連線中','◐','s-mid'],DEGRADED:['連線不穩','!','s-err'],CLOSED:['未連線','○','s-off']};
+const ORDER=['config','key','deployB','pin','connect'];
+const STATE={CONNECTED:['已連線','✓','s-on'],OPENING:['連線中','◐','s-mid'],DEGRADED:['連線不穩','!','s-err'],CLOSED:['未連線','○','s-off']};
+const everDone=new Set(); let manualStep=null,lastNext=undefined,forceSetup=false,prefilled=false,deployLoaded=false,keyLineLoaded=false,lastConnected=null,bSkipped=false;
 
-document.addEventListener('click',e=>{ const b=e.target.closest('[data-copy]'); if(b){copyText($(b.dataset.copy).textContent,b);} });
-async function copyText(t,btn){ try{await navigator.clipboard.writeText(t);const o=btn.textContent;btn.textContent='已複製';setTimeout(()=>btn.textContent=o,1200);}catch(e){} }
+function say(t){ $('#sr-live').textContent=t; }
+function friendly(e){
+  if(!e) return '出了點狀況';
+  const low=e.toLowerCase();
+  const map=[['金鑰已存在','這台電腦已有身分金鑰，無需重新產生'],['known_hosts','尚未初始化主機記錄，請先回步驟 1 儲存設定'],['未能記錄 host key','連不到 Mac 的 SSH；請確認步驟 3 已就緒、且 Mac 已開啟遠端登入'],['設定無效','設定格式有誤，請檢查欄位後再試'],['access is denied','無法寫入設定檔（權限問題），請以同一使用者身分執行'],['no such file','找不到檔案，請先完成前面的步驟']];
+  for(const [k,v] of map){ if(low.includes(k.toLowerCase())) return v; }
+  return '出了點狀況：'+e;
+}
+function loading(btn,on,txt){ if(!btn)return; if(on){btn.dataset.o=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spin"></span>'+(txt||'處理中…');}else{btn.disabled=false;if(btn.dataset.o)btn.innerHTML=btn.dataset.o;} }
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b){copyText($(b.dataset.copy).textContent,b);}});
+async function copyText(t,btn){try{await navigator.clipboard.writeText(t);const o=btn.textContent;btn.textContent='已複製';say('已複製到剪貼簿');setTimeout(()=>btn.textContent=o,1200);}catch(e){}}
 function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
 
-$('#adv-toggle').onclick=()=>{ const a=$('#adv'); a.open=!a.open; if(a.open){loadCfg();loadLogs();refreshAutostart();} };
-$('#banner-go').onclick=()=>{ const cur=$('.step.current'); if(cur) cur.scrollIntoView({behavior:'smooth',block:'center'}); };
-$$('.step-head').forEach(h=>h.onclick=()=>{ const li=h.parentElement; if(li.classList.contains('locked'))return; $$('.step').forEach(x=>x.classList.remove('current')); li.classList.add('current'); });
-
-let lastConnected=null, deployLoaded=false, prefilled=false;
+$('#adv-toggle').onclick=()=>{const a=$('#adv');a.open=!a.open;$('#adv-toggle').setAttribute('aria-expanded',a.open);if(a.open){loadCfg();loadLogs();refreshAutostart();}};
+$('#banner-go').onclick=()=>{const c=$('.step.current');if(c)c.scrollIntoView({behavior:'smooth',block:'center'});};
+$$('.step-head').forEach(h=>h.onclick=()=>{const li=h.parentElement;if(li.classList.contains('locked'))return;manualStep=li.dataset.step;setCurrent(manualStep);});
+function setCurrent(id){$$('.step').forEach(li=>{const on=li.dataset.step===id;li.classList.toggle('current',on);li.querySelector('.step-head').setAttribute('aria-expanded',on);});}
 
 async function tick(){
-  let st,pr;
-  try{ st=await (await api('/api/status')).json(); }catch(e){ $('#pill-tx').textContent='無法連線管理服務'; return; }
+  let st; try{st=await (await api('/api/status')).json();}catch(e){$('#pill-tx').textContent='管理服務可能已關閉，請重新啟動 Wisp';return;}
   const [t,ic,cls]=STATE[st.state]||STATE.CLOSED;
-  const pill=$('#pill'); pill.className='pill '+cls; $('#pill-ic').textContent=ic; $('#pill-tx').textContent=t+(st.running?'':'（已停止）');
-  if(st.config && !prefilled){ prefill(st.config); prefilled=true; }
-  pr=await (await api('/api/progress')).json();
+  const pill=$('#pill'); if(pill.className!=='pill '+cls){pill.className='pill '+cls;} if($('#pill-ic').textContent!==ic)$('#pill-ic').textContent=ic;
+  const ptx=t+(st.running?'':'（已停止）'); if($('#pill-tx').textContent!==ptx)$('#pill-tx').textContent=ptx;
+  if(st.config && !prefilled){prefill(st.config);prefilled=true;}
+  let pr; try{pr=await (await api('/api/progress')).json();}catch(e){return;}
   renderProgress(pr,st);
 }
-
-function prefill(c){
-  if(c.host)$('#f-host').value=c.host; if(c.user&&c.user!=='CHANGE_ME_mac_user')$('#f-user').value=c.user;
-  if(c.wssUrl)$('#f-wss').value=c.wssUrl;
-  if(c.forwards&&c.forwards[0]){$('#f-remote').value=c.forwards[0].remote;$('#f-local').value=c.forwards[0].local;}
-}
+function prefill(c){ if(c.host)$('#f-host').value=c.host; if(c.user&&c.user!=='CHANGE_ME_mac_user')$('#f-user').value=c.user; if(c.wssUrl)$('#f-wss').value=c.wssUrl; if(c.forwards&&c.forwards[0]){$('#f-remote').value=c.forwards[0].remote;$('#f-local').value=c.forwards[0].local;} }
 
 function renderProgress(pr,st){
-  // 步驟勾選
-  (pr.steps||[]).forEach(s=>{
-    const li=document.querySelector('.step[data-step="'+s.id+'"]'); if(!li)return;
-    li.classList.toggle('done',s.done);
-    li.querySelector('.st-tag').textContent=s.done?'已完成 ✓':'';
-    li.querySelector('.num').textContent=s.done?'✓':(li.querySelector('.num').dataset.n||li.querySelector('.num').textContent);
+  (pr.steps||[]).forEach(s=>{ if(s.done || (s.id==='deployB'&&bSkipped)) everDone.add(s.id); });
+  let nextId=pr.next; if(bSkipped && nextId==='deployB'){ const i=ORDER.indexOf('pin'); nextId=(['pin','connect'].find(x=>!everDone.has(x)))||null; }
+  const nextIndex = nextId?ORDER.indexOf(nextId):ORDER.length;
+  // 當 next 改變時，清除手動選取、跟隨流程
+  if(nextId!==lastNext){ manualStep=null; lastNext=nextId; }
+  const cur = manualStep || nextId || 'connect';
+
+  ORDER.forEach((id,idx)=>{
+    const li=document.querySelector('.step[data-step="'+id+'"]'); const done=everDone.has(id);
+    const num=li.querySelector('.num');
+    if(done && !li.classList.contains('done')){ num.classList.add('just'); setTimeout(()=>num.classList.remove('just'),420); }
+    li.classList.toggle('done',done);
+    num.textContent = done?'✓':String(idx+1);
+    li.querySelector('.st-tag').textContent = done?'已完成':'';
+    const locked = !done && idx>nextIndex;
+    li.classList.toggle('locked',locked);
+    const head=li.querySelector('.step-head'); head.disabled=locked;
+    const on=id===cur; li.classList.toggle('current',on); head.setAttribute('aria-expanded', on&&!locked);
   });
-  // 鎖定未達步驟、展開當前
-  let reached=true, cur=pr.next;
-  $$('.step').forEach(li=>{
-    const id=li.dataset.step, done=li.classList.contains('done');
-    li.classList.remove('locked');
-    if(id===cur){ if(!li.classList.contains('current')){$$('.step').forEach(x=>x.classList.remove('current'));li.classList.add('current');} }
-  });
-  // banner
-  if(pr.next){ $('#banner').classList.remove('hide'); $('#banner-tx').textContent=pr.nextHint; }
-  else { $('#banner').classList.add('hide'); }
-  // 視圖切換
+
+  if(nextId){$('#banner').classList.remove('hide');$('#banner-tx').textContent=pr.nextHint;} else {$('#banner').classList.add('hide');}
+
+  if(everDone.has('key') && !keyLineLoaded){ keyLineLoaded=true; fillAuthLine(); }
+  if(!deployLoaded){deployLoaded=true;loadDeploy();}
+
   const connected = st.state==='CONNECTED';
-  $('#view-setup').classList.toggle('hide', connected);
-  $('#view-dash').classList.toggle('hide', !connected);
-  if(connected){ fillDash(st); if(lastConnected===false) celebrate(); }
+  const showDash = connected && !forceSetup;
+  $('#view-setup').classList.toggle('hide',showDash);
+  $('#view-dash').classList.toggle('hide',!showDash);
+  $('#setup-back').classList.toggle('hide', !(connected&&forceSetup));
+  if(showDash){ fillDash(st); if(lastConnected===false){celebrate();$('#dash-title').focus();} }
   lastConnected=connected;
-  // 載入部署指令（一次）
-  if(!deployLoaded){ loadDeploy(); deployLoaded=true; }
 }
+
+async function fillAuthLine(){ const d=await (await api('/api/deployguide')).json(); if(d.ok&&d.authLine&&!d.authLine.startsWith('（')){ $('#authline').textContent=d.authLine; $('#key-out').classList.remove('hide'); } }
 
 function fillDash(st){
   const [t,ic,cls]=STATE[st.state]||STATE.CLOSED;
-  const big=$('#dash-big'); big.className='bigstatus '+cls; $('#dash-ic').textContent=ic;
-  $('#dash-title').textContent=t;
-  $('#dash-sub').textContent = st.config?('目標 '+st.config.user+'@'+st.config.host):'';
+  const big=$('#dash-big'); if(!big.className.includes(cls))big.className='bigstatus '+cls; $('#dash-ic').textContent=ic;
+  $('#dash-title').textContent=t; $('#dash-sub').textContent=st.config?('目標 '+st.config.user+'@'+st.config.host):'';
   $('#d-sess').textContent=st.activeSessions;
-  if(st.config){ $('#d-target').textContent=st.config.host; $('#d-trans').textContent=st.config.wssUrl?'WSS 偽裝':'直連'; }
+  if(st.config){$('#d-target').textContent=st.config.host;$('#d-trans').textContent=st.config.wssUrl?'WSS 偽裝':'直連';}
   const rport=(st.config&&st.config.forwards&&st.config.forwards[0])?st.config.forwards[0].remote:7022;
-  $('#dash-backup').textContent='在 Mac 用 FreeFileSync 以 SFTP 連到 localhost:'+rport+'（帳號用這台 Windows 的登入帳密），即可備份本機資料。';
+  $('#dash-backup').textContent='在 Mac 用 FreeFileSync 以 SFTP 連到 localhost:'+rport+'（帳號用這台 Windows 的登入帳密），即可把本機資料安全備份回家。';
 }
-function celebrate(){ $('#dash-big').classList.add('cele'); setTimeout(()=>$('#dash-big').classList.remove('cele'),600); }
+function celebrate(){const b=$('#dash-big');b.classList.add('cele');say('已連線，資料的回家路已鋪好');setTimeout(()=>b.classList.remove('cele'),800);}
 
 async function saveSetup(){
-  $('#m-config').textContent='儲存中…'; $('#m-config').className='msg wait';
+  if(!$('#f-host').value.trim()||!$('#f-user').value.trim()){$('#m-config').textContent='請先填寫 B 端網域與帳號';$('#m-config').className='msg err';return;}
+  const btn=$('#b-config'); loading(btn,true,'儲存中…'); $('#m-config').textContent='';
   const body={host:$('#f-host').value,wssUrl:$('#f-wss').value,user:$('#f-user').value,remote:+$('#f-remote').value,local:+$('#f-local').value};
-  const d=await (await api('/api/setup',{method:'POST',body:JSON.stringify(body)})).json();
-  $('#m-config').textContent=d.ok?'已儲存':d.error; $('#m-config').className='msg '+(d.ok?'ok':'err');
-  if(d.ok){ deployLoaded=false; tick(); }
+  const d=await (await api('/api/setup',{method:'POST',body:JSON.stringify(body)})).json(); loading(btn,false);
+  $('#m-config').textContent=d.ok?'已儲存':friendly(d.error); $('#m-config').className='msg '+(d.ok?'ok':'err');
+  if(d.ok){prefilled=false;deployLoaded=false;manualStep=null;tick();}
 }
 async function doKeygen(){
-  $('#m-key').textContent='產生中…';$('#m-key').className='msg wait';
-  const d=await (await api('/api/keygen',{method:'POST'})).json();
-  $('#m-key').textContent=d.ok?'已產生':d.error;$('#m-key').className='msg '+(d.ok?'ok':'err');
-  if(d.ok){ $('#key-out').classList.remove('hide'); $('#authline').textContent=d.authLine; deployLoaded=false; loadDeploy(); tick(); }
+  const btn=$('#b-key'); loading(btn,true,'產生中…'); $('#m-key').textContent='';
+  const d=await (await api('/api/keygen',{method:'POST'})).json(); loading(btn,false);
+  $('#m-key').textContent=d.ok?'已產生':friendly(d.error); $('#m-key').className='msg '+(d.ok?'ok':'err');
+  if(d.ok){$('#key-out').classList.remove('hide');$('#authline').textContent=d.authLine;keyLineLoaded=true;deployLoaded=false;loadDeploy();tick();}
 }
 async function loadDeploy(){
-  const d=await (await api('/api/deployguide')).json(); if(!d.ok)return;
-  const box=$('#deploy-steps'); box.innerHTML='';
-  d.steps.forEach(st=>{
-    const div=document.createElement('div'); div.style.margin='10px 0';
-    let h='<div style="font-weight:600;margin-bottom:2px">'+esc(st.title)+'</div>';
-    if(st.desc)h+='<div class="hint">'+esc(st.desc)+'</div>';
-    if(st.code)h+='<div class="codewrap"><button class="btn ghost sm cpy" data-copy="#dc'+(box.children.length)+'">複製</button><pre class="code" id="dc'+(box.children.length)+'">'+esc(st.code)+'</pre></div>';
-    div.innerHTML=h; box.appendChild(div);
-  });
+  const d=await (await api('/api/deployguide')).json(); if(!d.ok)return; const box=$('#deploy-steps'); box.innerHTML='';
+  d.steps.forEach((st,i)=>{const div=document.createElement('div');div.style.margin='10px 0';
+    let h='<div style="font-weight:600;margin-bottom:2px">'+esc(st.title)+'</div>'; if(st.desc)h+='<div class="hint">'+esc(st.desc)+'</div>';
+    if(st.code)h+='<div class="codewrap"><button class="btn ghost sm cpy" data-copy="#dc'+i+'" aria-label="複製 '+esc(st.title)+' 指令">複製</button><pre class="code" id="dc'+i+'">'+esc(st.code)+'</pre></div>';
+    div.innerHTML=h;box.appendChild(div);});
 }
 async function checkB(){
-  $('#m-b').textContent='檢查中…';$('#m-b').className='msg wait';
-  const pr=await (await api('/api/progress')).json();
+  const btn=$('#b-checkb'); loading(btn,true,'檢查中…'); $('#m-b').textContent='';
+  const pr=await (await api('/api/progress')).json(); loading(btn,false);
   const ok=(pr.steps||[]).find(s=>s.id==='deployB')?.done;
-  $('#m-b').textContent=ok?'B 端已就緒 ✓':'還連不到 B 端的 https（確認 setup 腳本已跑、443 已轉埠）';
-  $('#m-b').className='msg '+(ok?'ok':'err'); tick();
+  $('#m-b').textContent=ok?'B 端已就緒 ✓':'我們還連不到 Mac。請確認 Mac 上的設定腳本已執行，且 443 埠已開放轉埠';
+  $('#m-b').className='msg '+(ok?'ok':'err'); if(ok){manualStep=null;tick();}
 }
+function skipB(){ bSkipped=true; everDone.add('deployB'); $('#m-b').textContent='已手動標記為完成'; $('#m-b').className='msg ok'; manualStep=null; tick(); }
 async function doPin(){
-  $('#m-pin').textContent='連線中…(最多 15 秒)';$('#m-pin').className='msg wait';
-  const d=await (await api('/api/pinhost',{method:'POST'})).json();
-  $('#m-pin').textContent=d.ok?'已記錄，請核對指紋':d.error;$('#m-pin').className='msg '+(d.ok?'ok':'err');
-  if(d.ok){ $('#pin-wrap').classList.remove('hide'); $('#pin-out').textContent=d.fingerprint; tick(); }
+  const btn=$('#b-pin'); loading(btn,true,'正在和 Mac 握手…'); $('#m-pin').textContent='通常幾秒內完成，最多 15 秒';$('#m-pin').className='msg wait';
+  const d=await (await api('/api/pinhost',{method:'POST'})).json(); loading(btn,false);
+  $('#m-pin').textContent=d.ok?'已記錄，請核對指紋一致':friendly(d.error); $('#m-pin').className='msg '+(d.ok?'ok':'err');
+  if(d.ok){$('#pin-wrap').classList.remove('hide');$('#pin-out').textContent=d.fingerprint;manualStep=null;tick();}
 }
 async function doConnect(){
-  $('#m-conn').textContent='建立中…';$('#m-conn').className='msg wait';
+  const btn=$('#b-conn'); loading(btn,true,'正在建立通道…'); $('#m-conn').textContent='';
   await api('/api/control?action=restart',{method:'POST'});
-  let n=0; const iv=setInterval(async()=>{ const st=await (await api('/api/status')).json(); if(st.state==='CONNECTED'||++n>10){clearInterval(iv); $('#m-conn').textContent=st.state==='CONNECTED'?'已連線 ✓':'尚未連上，請看日誌';$('#m-conn').className='msg '+(st.state==='CONNECTED'?'ok':'err'); tick();} },1500);
+  let n=0; const iv=setInterval(async()=>{ let st; try{st=await (await api('/api/status')).json();}catch(e){return;}
+    $('#m-conn').textContent='嘗試連線中… '+(++n)+'/10'; $('#m-conn').className='msg wait';
+    if(st.state==='CONNECTED'||n>=10){clearInterval(iv);loading(btn,false);const ok=st.state==='CONNECTED';$('#m-conn').textContent=ok?'連上了，資料的回家路已鋪好 ✓':'尚未連上，請展開「進階 → 日誌」查看原因';$('#m-conn').className='msg '+(ok?'ok':'err');tick();}
+  },1500);
 }
-async function ctl(a){ $('#m-ctl').textContent='…'; const d=await (await api('/api/control?action='+a,{method:'POST'})).json(); $('#m-ctl').textContent=d.ok?'OK':(d.error||'失敗');$('#m-ctl').className='msg '+(d.ok?'ok':'err'); tick(); }
-async function rerun(){ $('#view-dash').classList.add('hide'); $('#view-setup').classList.remove('hide'); }
+async function ctl(a){const btn=event&&event.target;loading(btn,true,'…');const d=await (await api('/api/control?action='+a,{method:'POST'})).json();loading(btn,false);$('#m-ctl').textContent=d.ok?'OK':friendly(d.error);$('#m-ctl').className='msg '+(d.ok?'ok':'err');tick();}
+function rerun(){forceSetup=true;manualStep=lastNext||'config';$('#view-dash').classList.add('hide');$('#view-setup').classList.remove('hide');setCurrent(manualStep);$('#setup-back').classList.remove('hide');}
+function backToDash(){forceSetup=false;tick();}
 
-async function loadCfg(){ const d=await (await api('/api/config')).json(); if(d.ok)$('#cfg').value=d.text; }
-async function saveCfg(){ const d=await (await api('/api/config',{method:'PUT',body:JSON.stringify({text:$('#cfg').value})})).json(); $('#m-cfg').textContent=d.ok?(d.note||'已儲存'):d.error;$('#m-cfg').className='msg '+(d.ok?'ok':'err'); }
-async function refreshAutostart(){ const d=await (await api('/api/autostart')).json(); $('#as-state').textContent=(d.registry||d.task)?'已註冊':'未註冊'; }
-async function asInstall(){ const d=await (await api('/api/autostart?action=install&method=registry&mode=--tray',{method:'POST'})).json(); $('#m-as').textContent=d.ok?'已註冊':d.error;$('#m-as').className='msg '+(d.ok?'ok':'err'); refreshAutostart(); }
-async function asUninstall(){ const d=await (await api('/api/autostart?action=uninstall',{method:'POST'})).json(); $('#m-as').textContent=d.ok?'已移除':d.error;$('#m-as').className='msg '+(d.ok?'ok':'err'); refreshAutostart(); }
-async function loadLogs(){ const d=await (await api('/api/logs')).json(); const el=$('#logs'); el.textContent=(d.lines||[]).join('\n'); el.scrollTop=el.scrollHeight; }
+async function loadCfg(){const d=await (await api('/api/config')).json();if(d.ok)$('#cfg').value=d.text;}
+async function saveCfg(){const d=await (await api('/api/config',{method:'PUT',body:JSON.stringify({text:$('#cfg').value})})).json();$('#m-cfg').textContent=d.ok?(d.note||'已儲存'):friendly(d.error);$('#m-cfg').className='msg '+(d.ok?'ok':'err');if(d.ok){prefilled=false;tick();}}
+async function refreshAutostart(){const d=await (await api('/api/autostart')).json();$('#as-state').textContent=(d.registry||d.task)?'已註冊':'未註冊';}
+async function asInstall(){const d=await (await api('/api/autostart?action=install&method=registry&mode=--tray',{method:'POST'})).json();$('#m-as').textContent=d.ok?'已註冊':friendly(d.error);$('#m-as').className='msg '+(d.ok?'ok':'err');refreshAutostart();}
+async function asUninstall(){const d=await (await api('/api/autostart?action=uninstall',{method:'POST'})).json();$('#m-as').textContent=d.ok?'已移除':friendly(d.error);$('#m-as').className='msg '+(d.ok?'ok':'err');refreshAutostart();}
+async function loadLogs(){const d=await (await api('/api/logs')).json();const el=$('#logs');el.textContent=(d.lines||[]).join('\n');el.scrollTop=el.scrollHeight;}
 
-// 記住每步編號供打勾後還原
-$$('.step .num').forEach(n=>n.dataset.n=n.textContent);
-tick(); setInterval(tick,2500);
+tick(); setInterval(tick,3000);
 </script>
 </body>
 </html>
