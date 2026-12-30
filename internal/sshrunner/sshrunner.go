@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 
 	"lrssh/internal/config"
 	"lrssh/internal/keystore"
@@ -20,6 +22,15 @@ var selfExe = func() string {
 		return "lrssh"
 	}
 	return p
+}
+
+// pathOption 組出值為單一字面路徑的 ssh 選項。
+// 不加引號時 OpenSSH 會以空白切成多個檔案；% 則會被當成 token 展開，需寫成 %%。
+// （不用 -i：它會先以未展開的字串檢查檔案是否存在，無法搭配 %% 轉義。）
+func pathOption(name, path string) string {
+	p := filepath.ToSlash(path) // 引號內的反斜線是轉義字元，Windows 路徑改用 /
+	p = strings.NewReplacer(`\`, `\\`, `"`, `\"`, `%`, `%%`).Replace(p)
+	return fmt.Sprintf(`%s="%s"`, name, p)
 }
 
 // BuildArgs 依設定組出 ssh 參數（host key 嚴格比對）。
@@ -44,10 +55,10 @@ func buildArgsMode(c *config.Config, hostKeyMode string) []string {
 		"-p", fmt.Sprintf("%d", c.Server.Port),
 	}
 	if c.Server.KnownHostsFile != "" {
-		args = append(args, "-o", "UserKnownHostsFile="+c.Server.KnownHostsFile)
+		args = append(args, "-o", pathOption("UserKnownHostsFile", c.Server.KnownHostsFile))
 	}
 	if c.Server.IdentityFile != "" {
-		args = append(args, "-i", c.Server.IdentityFile)
+		args = append(args, "-o", pathOption("IdentityFile", c.Server.IdentityFile))
 	}
 	if c.Server.WSSURL != "" {
 		// 以本程式作為 ProxyCommand，把連線走 WSS 偽裝成 HTTPS。

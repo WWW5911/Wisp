@@ -10,6 +10,17 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
+)
+
+const (
+	// DefaultIdentityDPAPI 為 --keygen 在未設定 identity_dpapi 時的存放位置（相對設定檔資料夾）。
+	DefaultIdentityDPAPI = "./keys/id_ed25519.dpapi"
+
+	// 範例設定的佔位值；--doctor 據此判斷使用者是否已編輯。
+	placeholderPrefix = "CHANGE_ME"
+	placeholderUser   = placeholderPrefix + "_user"
+	placeholderHost   = "b.example.com"
 )
 
 // utf8BOM 為 Windows 編輯器常見的位元組順序標記。
@@ -89,19 +100,63 @@ func Load(path string) (*Config, error) {
 	}
 	// 設定檔中的相對路徑一律以「設定檔所在資料夾」為基準，
 	// 避免自啟時工作目錄不同而找不到金鑰/known_hosts。
-	if base, berr := filepath.Abs(filepath.Dir(path)); berr == nil {
-		c.Server.IdentityFile = resolveRel(base, c.Server.IdentityFile)
-		c.Server.IdentityDPAPI = resolveRel(base, c.Server.IdentityDPAPI)
-		c.Server.KnownHostsFile = resolveRel(base, c.Server.KnownHostsFile)
-	}
+	c.Server.IdentityFile = ResolvePath(path, c.Server.IdentityFile)
+	c.Server.IdentityDPAPI = ResolvePath(path, c.Server.IdentityDPAPI)
+	c.Server.KnownHostsFile = ResolvePath(path, c.Server.KnownHostsFile)
 	return &c, nil
 }
 
-func resolveRel(base, p string) string {
-	if p == "" || filepath.IsAbs(p) {
+// ResolvePath 將設定檔中的路徑 p 解析為字面路徑（不再含 ssh 會展開的語法）：
+//   - 開頭的 ~ 與 %d 展開為家目錄（與 ssh 相同）
+//   - 空字串、ssh 的 "none"、絕對路徑（含 /dev/null）維持原樣
+//   - 其餘以設定檔 cfgPath 所在資料夾為基準
+func ResolvePath(cfgPath, p string) string {
+	if p == "" || strings.EqualFold(p, "none") {
+		return p
+	}
+	for _, prefix := range []string{"~", "%d"} {
+		rest, ok := strings.CutPrefix(p, prefix)
+		if !ok || (rest != "" && !os.IsPathSeparator(rest[0])) {
+			continue
+		}
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, rest)
+		}
+		return p
+	}
+	// Windows 的 IsAbs 不含無磁碟代號的 "/x"，故另外判斷開頭分隔符。
+	if filepath.IsAbs(p) || os.IsPathSeparator(p[0]) {
+		return p
+	}
+	base, err := filepath.Abs(filepath.Dir(cfgPath))
+	if err != nil {
 		return p
 	}
 	return filepath.Join(base, p)
+}
+
+// UneditedFields 回傳仍為範例佔位值的欄位名稱。
+func (s Server) UneditedFields() []string {
+	var out []string
+	if strings.HasPrefix(s.User, placeholderPrefix) {
+		out = append(out, "server.user")
+	}
+	if s.Host == placeholderHost {
+		out = append(out, "server.host")
+	}
+	if strings.Contains(s.WSSURL, "//"+placeholderHost) {
+		out = append(out, "server.wss_url")
+	}
+	return out
+}
+
+// KnownHostsName 回傳 ssh 在 known_hosts 中記錄此主機的名稱：
+// 埠為 22 時是 host，否則是 [host]:port。
+func (s Server) KnownHostsName() string {
+	if s.Port == 0 || s.Port == 22 {
+		return s.Host
+	}
+	return fmt.Sprintf("[%s]:%d", s.Host, s.Port)
 }
 
 func (c *Config) applyDefaults() {
@@ -173,14 +228,14 @@ func (c *Config) SSHKeygenPath() string {
 func Sample() []byte {
 	c := Config{
 		Server: Server{
-			Host:           "b.example.com",
+			Host:           placeholderHost,
 			Port:           22,
-			User:           "tunnel",
+			User:           placeholderUser,
 			IdentityFile:   "",
-			IdentityDPAPI:  "./keys/id_ed25519.dpapi",
+			IdentityDPAPI:  DefaultIdentityDPAPI,
 			KnownHostsFile: "./keys/known_hosts",
 			GatewayPorts:   false,
-			WSSURL:         "wss://b.example.com/tunnel",
+			WSSURL:         "wss://" + placeholderHost + "/tunnel",
 			WSSInsecure:    false,
 		},
 		Forwards: []Forward{

@@ -59,3 +59,18 @@ func TestBuildArgs_WSS(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildArgs_PathEscaping(t *testing.T) {
+	c := baseCfg()
+	c.Server.KnownHostsFile = "/cfg/John Doe/100%d/known_hosts"
+	c.Server.IdentityFile = "/cfg/John Doe/100%d/key"
+	args := strings.Join(BuildArgs(c), "\n")
+	for _, want := range []string{
+		`UserKnownHostsFile="/cfg/John Doe/100%%d/known_hosts"`,
+		`IdentityFile="/cfg/John Doe/100%%d/key"`,
+	} {
+		if !strings.Contains(args, want) {
+			t.Errorf("缺少 %s；得到:\n%s", want, args)
+		}
+	}
+}

@@ -70,7 +70,7 @@ lrssh-tray.exe --tray -config C:\path\lrssh.json   # 本次先手動開
     "host": "b.example.com",
     "wss_url": "wss://b.example.com/tunnel",  // 走 WSS 偽裝；留空則 443/22 直連
     "user": "tunnel",
-    "identity_file": "./keys/id_ed25519",
+    "identity_dpapi": "./keys/id_ed25519.dpapi",  // --keygen 產生；相對路徑以本設定檔資料夾為基準
     "known_hosts_file": "./keys/known_hosts"
   },
   "forwards": [ { "remote": 7022, "local": 22 } ],  // 多埠：再加項目

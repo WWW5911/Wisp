@@ -115,90 +115,6 @@ B 端（有固定 IP）：見 server/README-macos.md（macOS）或 server/README
 `)
 }
 
-func mark(ok bool) string {
-	if ok {
-		return "[✓]"
-	}
-	return "[ ]"
-}
-
-func fileExists(p string) bool {
-	if p == "" {
-		return false
-	}
-	_, err := os.Stat(p)
-	return err == nil
-}
-
-// runDoctor 檢查目前設定/金鑰/pin/自啟狀態，並印出下一步。
-func runDoctor(cfgPath string) {
-	fmt.Printf("lrssh 診斷（設定檔：%s）\n\n", cfgPath)
-
-	cfg, err := config.Load(cfgPath)
-	if err != nil {
-		fmt.Printf("%s 設定檔\n    ✗ %v\n\n下一步：執行  lrssh --init -config %s  後編輯它。\n", mark(false), err, cfgPath)
-		return
-	}
-	transport := "直連 " + cfg.Server.Host
-	if cfg.Server.WSSURL != "" {
-		transport = "WSS " + cfg.Server.WSSURL
-	}
-	fmt.Printf("%s 設定檔（傳輸：%s）\n", mark(true), transport)
-
-	// server.user
-	userSet := cfg.Server.User != "" && cfg.Server.User != "CHANGE_ME_mac_user"
-	fmt.Printf("%s server.user = %q\n", mark(userSet), cfg.Server.User)
-
-	// 金鑰
-	keyPresent := fileExists(cfg.Server.IdentityDPAPI) || fileExists(cfg.Server.IdentityFile)
-	keyDecrypts := false
-	if cfg.Server.IdentityDPAPI != "" && fileExists(cfg.Server.IdentityDPAPI) {
-		if _, e := keystore.LoadDecrypted(cfg.Server.IdentityDPAPI); e == nil {
-			keyDecrypts = true
-		}
-	} else if fileExists(cfg.Server.IdentityFile) {
-		keyDecrypts = true
-	}
-	fmt.Printf("%s 私鑰存在且可用\n", mark(keyPresent && keyDecrypts))
-
-	// host key 是否已 pin
-	pinned := false
-	if cfg.Server.KnownHostsFile != "" {
-		pinned = exec.Command(cfg.SSHKeygenPath(), "-F", cfg.Server.Host, "-f", cfg.Server.KnownHostsFile).Run() == nil
-	}
-	fmt.Printf("%s B 的 host key 已記錄（pin）\n", mark(pinned))
-
-	// 自啟
-	reg, task, _ := schedule.AutostartStatus()
-	fmt.Printf("%s 登入自啟（registry=%v, task=%v）\n", mark(reg || task), reg, task)
-
-	// 下一步建議
-	fmt.Printf("\n下一步：\n")
-	switch {
-	case !keyPresent:
-		fmt.Printf("  1) 產生金鑰：   lrssh --keygen -config %s\n", cfgPath)
-		fmt.Printf("     再把印出的 authorized_keys 行貼到 B 端對應帳號。\n")
-	case !userSet:
-		fmt.Printf("  1) 編輯 %s，把 server.user 改成 B(Mac) 上的登入帳號。\n", cfgPath)
-	case !pinned:
-		printAuthLine(cfg)
-		fmt.Printf("  1) 確認 B 端 wsserver/sshd 已啟動、憑證就緒。\n")
-		fmt.Printf("  2) 記錄 host key： lrssh --pin-host -config %s\n", cfgPath)
-	case !(reg || task):
-		fmt.Printf("  1) 前景試跑：     lrssh --daemon -config %s   （應看到 state -> CONNECTED）\n", cfgPath)
-		fmt.Printf("  2) 設定登入自啟： lrssh-tray --install --tray -config %s\n", cfgPath)
-	default:
-		fmt.Printf("  一切就緒。啟動： lrssh-tray --tray -config %s\n", cfgPath)
-	}
-}
-
-func printAuthLine(cfg *config.Config) {
-	pubPath := strings.TrimSuffix(cfg.Server.IdentityDPAPI, ".dpapi") + ".pub"
-	if pub, err := os.ReadFile(pubPath); err == nil {
-		fmt.Printf("  （B 端 authorized_keys 行：）\n  %s\n", keystore.AuthorizedKeysLine(pub))
-	}
-}
-
 func runInit(path string, logger *log.Logger) {
 	if _, err := os.Stat(path); err == nil {
 		logger.Fatalf("設定檔已存在，拒絕覆寫: %s", path)
@@ -206,7 +122,7 @@ func runInit(path string, logger *log.Logger) {
 	if err := os.WriteFile(path, config.Sample(), 0o600); err != nil {
 		logger.Fatalf("寫入範例設定失敗: %v", err)
 	}
-	fmt.Printf("已產生範例設定: %s\n請編輯後執行: lrssh --daemon -config %s\n", path, path)
+	fmt.Printf("已產生範例設定: %s\n請編輯後執行: lrssh --doctor -config \"%s\"\n", path, path)
 }
 
 // prepare 載入設定、組出排程與 supervisor（daemon 與 tray 共用）。
@@ -241,7 +157,7 @@ func runKeygen(cfgPath string, logger *log.Logger) {
 	}
 	dest := cfg.Server.IdentityDPAPI
 	if dest == "" {
-		dest = "./keys/id_ed25519.dpapi"
+		dest = config.ResolvePath(cfgPath, config.DefaultIdentityDPAPI)
 	}
 	if _, err := os.Stat(dest); err == nil {
 		logger.Fatalf("金鑰已存在，拒絕覆寫: %s", dest)
@@ -262,9 +178,17 @@ func runKeygen(cfgPath string, logger *log.Logger) {
 	}
 
 	fmt.Printf("已產生金鑰：\n  私鑰(DPAPI 加密): %s\n  公鑰:            %s\n\n", dest, pubPath)
-	fmt.Printf("請確認設定檔 server.identity_dpapi = %q\n\n", dest)
+	if cfg.Server.IdentityDPAPI == "" {
+		fmt.Printf("★ 設定檔尚未指定此金鑰，請加入： \"identity_dpapi\": %q\n\n", config.DefaultIdentityDPAPI)
+	}
 	fmt.Printf("在 B 端 %s 的 ~/.ssh/authorized_keys 加入下列一行：\n\n%s\n",
 		cfg.Server.User, keystore.AuthorizedKeysLine(pub))
+}
+
+// hostPinned 回報 known_hosts 是否已有此伺服器的 host key。
+func hostPinned(cfg *config.Config) bool {
+	return cfg.Server.KnownHostsFile != "" &&
+		exec.Command(cfg.SSHKeygenPath(), "-F", cfg.Server.KnownHostsName(), "-f", cfg.Server.KnownHostsFile).Run() == nil
 }
 
 func runPinHost(cfgPath string, logger *log.Logger) {
@@ -291,10 +215,10 @@ func runPinHost(cfgPath string, logger *log.Logger) {
 	_ = cmd.Run() // 認證可能因 B 尚未加入公鑰而失敗，但 host key 於 KEX 階段即已記錄
 
 	kg := cfg.SSHKeygenPath()
-	if exec.Command(kg, "-F", cfg.Server.Host, "-f", cfg.Server.KnownHostsFile).Run() != nil {
+	if !hostPinned(cfg) {
 		logger.Fatalf("未能記錄 host key（B 是否可連線？傳輸設定是否正確？）")
 	}
-	out, _ := exec.Command(kg, "-l", "-F", cfg.Server.Host, "-f", cfg.Server.KnownHostsFile).CombinedOutput()
+	out, _ := exec.Command(kg, "-l", "-F", cfg.Server.KnownHostsName(), "-f", cfg.Server.KnownHostsFile).CombinedOutput()
 	fmt.Printf("已記錄 host key 至 %s：\n%s\n請帶外核對上述指紋無誤後，再執行 --daemon（之後將嚴格比對）。\n",
 		cfg.Server.KnownHostsFile, strings.TrimSpace(string(out)))
 }

@@ -12,4 +12,5 @@ var errUnsupported = errors.New(
 
 func InstallAutostart(exe, cfg string, m Method, mode string) error { return errUnsupported }
 func UninstallAutostart() error                        { return errUnsupported }
+func AutostartEntries() (reg, task *Entry, err error)  { return nil, nil, errUnsupported }
 func AutostartStatus() (reg bool, task bool, err error) { return false, false, errUnsupported }
