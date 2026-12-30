@@ -113,11 +113,18 @@ ssh.exe
 
 ## 7. 排程與自啟（schedule）
 
-- 以 Task Scheduler 註冊：
-  - **自啟**：觸發器 = 開機 / 登入；動作 = 啟動 daemon（`--daemon`）。
-  - **排程開啟**：觸發器 = 指定時段；動作 = 通知 daemon 進入 OPENING（daemon 常駐，不重複開行程）。
-  - 設定「失敗重啟」「開機延遲」。
-- daemon 單一實例（具名 mutex），避免多開。
+**排程開啟（F3）在 daemon 內部處理**，不靠外部排程器：
+- daemon 讀 `schedule.open_cron`，以 `schedule.Loop` 驅動：等到下個 cron 時間 → 開通道
+  → （閒置關閉後）回迴圈等下次。通道開著期間 cron 到點自然略過（正忙）。
+- cron「下次時間」計算用 `robfig/cron/v3`（標準 5 欄位）。
+- `open_cron` 留空 → 不排程，開機即維持（搭配 `idle.window_seconds=0` 可永不自動關）。
+
+**開機自啟（N5）**：`lrssh --install / --uninstall / --status`，兩種方式：
+- **registry（預設，免系統管理員）**：寫 HKCU `…\CurrentVersion\Run`，以 `x/sys/windows/registry`
+  API 直寫（無 reg.exe 引號問題）。登入時啟動 daemon。✅ 實測可用。
+- **task（選用）**：Task Scheduler ONLOGON；支援失敗重啟，但建立可能需較高權限
+  （受限環境會 Access denied，故非預設）。
+- daemon 單一實例（具名 mutex）避免多開 —— TODO。
 
 ## 8. 設定檔（config，草案）
 
@@ -146,12 +153,14 @@ reconnect:
 - [x] `stats`：TCP 表（免 admin）→ 真實 CONNECTED 判定 + session-based 閒置關閉。
 - [x] `transport`（WSS）：client ProxyCommand + B 端 Bridge/wsserver + Caddy 範本；
       100KB 往返測試通過。
-- [ ] `schedule`：Task Scheduler 自啟 + 排程開啟（F3/N5）。
+- [x] `schedule`：內部 cron 排程開啟 + 登入自啟（registry 免 admin / task 選用）。
 - [ ] `gui`：systray 狀態/流量顯示（F1/F4）。
 - [ ] 金鑰管理：產生/DPAPI 加密存放、known_hosts pinning 流程。
+- [ ] daemon 單一實例鎖（具名 mutex）。
 - [ ] 真 ssh-over-WSS 端到端測試（需 sshd；見 server/README.md §5）。
 
 ### 測試現況
 - `go test ./...`：config（BOM 容錯）、sshrunner（參數/ProxyCommand 組裝）、
-  stats（syscall 解析）、transport（WSS 端到端往返）皆綠。
+  stats（syscall 解析）、transport（WSS 端到端往返）、schedule（cron 迴圈/解析）皆綠。
+- 手動實測：registry 自啟 install/status/uninstall round-trip 正常。
 - 未測：真實 ssh 握手走 WSS（本機 sshd 需 admin 安裝，暫緩）。

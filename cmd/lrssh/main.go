@@ -6,6 +6,9 @@
 //	lrssh --daemon [-config path]               A 端：啟動守護（含 WSS 偽裝、重連、閒置關閉）
 //	lrssh --wstunnel <wss-url> [--insecure]     A 端：ssh ProxyCommand 用的 WSS 轉接
 //	lrssh --wsserver [flags]                    B 端：WebSocket -> sshd 橋接
+//	lrssh --install [-config path]              A 端：註冊登入自啟（Task Scheduler）
+//	lrssh --uninstall                           A 端：移除登入自啟
+//	lrssh --status                              A 端：查詢自啟是否已註冊
 package main
 
 import (
@@ -17,9 +20,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"lrssh/internal/config"
+	"lrssh/internal/schedule"
 	"lrssh/internal/supervisor"
 	"lrssh/internal/transport"
 )
@@ -31,6 +36,11 @@ func main() {
 		doInit   = flag.Bool("init", false, "產生範例設定檔後結束")
 		wstunnel = flag.Bool("wstunnel", false, "A 端：作為 ssh ProxyCommand 的 WSS 轉接")
 		insecure = flag.Bool("insecure", false, "WSS 略過 TLS 憑證驗證（僅測試）")
+
+		install   = flag.Bool("install", false, "A 端：註冊登入自啟")
+		uninstall = flag.Bool("uninstall", false, "A 端：移除登入自啟")
+		status    = flag.Bool("status", false, "A 端：查詢自啟狀態")
+		method    = flag.String("method", "registry", "自啟方式: registry(免 admin,預設) 或 task(Task Scheduler)")
 
 		wsserver = flag.Bool("wsserver", false, "B 端：啟動 WebSocket -> sshd 橋接")
 		listen   = flag.String("listen", ":8022", "wsserver 監聽位址")
@@ -46,6 +56,12 @@ func main() {
 	switch {
 	case *doInit:
 		runInit(*cfgPath, logger)
+	case *install:
+		runInstall(*cfgPath, *method, logger)
+	case *uninstall:
+		runUninstall(logger)
+	case *status:
+		runStatus(logger)
 	case *wstunnel:
 		runWSTunnel(flag.Arg(0), *insecure, logger)
 	case *wsserver:
@@ -80,12 +96,72 @@ func runDaemon(path string, logger *log.Logger) {
 	logger.Printf("lrssh daemon 啟動；目標 %s@%s，傳輸 %s，轉發 %d 條",
 		cfg.Server.User, cfg.Server.Host, mode, len(cfg.Forwards))
 
+	var sched schedule.Schedule
+	if cfg.Schedule.OpenCron != "" {
+		s, err := schedule.ParseCron(cfg.Schedule.OpenCron)
+		if err != nil {
+			logger.Fatalf("排程式 %q 解析失敗: %v", cfg.Schedule.OpenCron, err)
+		}
+		sched = s
+		logger.Printf("排程已啟用: %q", cfg.Schedule.OpenCron)
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	sup := supervisor.New(cfg, logger)
-	sup.Run(ctx)
+	schedule.Loop(ctx, sched, sup, logger)
 	logger.Printf("已停止 (最終狀態 %s)", sup.State())
+}
+
+func absOr(path string, logger *log.Logger) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		logger.Fatalf("解析路徑失敗: %v", err)
+	}
+	return abs
+}
+
+func runInstall(cfgPath, method string, logger *log.Logger) {
+	exe, err := os.Executable()
+	if err != nil {
+		logger.Fatalf("取得執行檔路徑失敗: %v", err)
+	}
+	cfgAbs := absOr(cfgPath, logger)
+	if _, err := os.Stat(cfgAbs); err != nil {
+		logger.Fatalf("設定檔不存在: %s（請先 lrssh --init）", cfgAbs)
+	}
+	m := schedule.Method(method)
+	if m != schedule.MethodRegistry && m != schedule.MethodTask {
+		logger.Fatalf("未知的 --method %q（可用: registry, task）", method)
+	}
+	if err := schedule.InstallAutostart(exe, cfgAbs, m); err != nil {
+		logger.Fatalf("註冊自啟失敗: %v", err)
+	}
+	fmt.Printf("已註冊登入自啟 (方式=%s)\n  執行檔: %s\n  設定檔: %s\n", m, exe, cfgAbs)
+}
+
+func runUninstall(logger *log.Logger) {
+	if err := schedule.UninstallAutostart(); err != nil {
+		logger.Fatalf("移除自啟失敗: %v", err)
+	}
+	fmt.Printf("已移除登入自啟（registry 與 task 皆清除）\n")
+}
+
+func runStatus(logger *log.Logger) {
+	reg, task, err := schedule.AutostartStatus()
+	if err != nil {
+		logger.Fatalf("查詢自啟失敗: %v", err)
+	}
+	fmt.Printf("登入自啟狀態：\n  registry(Run 鍵): %s\n  task(排程器):     %s\n",
+		yesNo(reg), yesNo(task))
+}
+
+func yesNo(b bool) string {
+	if b {
+		return "已註冊"
+	}
+	return "未註冊"
 }
 
 // runWSTunnel 作為 ssh 的 ProxyCommand：把 stdin/stdout 接到 WSS。

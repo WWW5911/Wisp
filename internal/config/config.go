@@ -50,12 +50,21 @@ type Reconnect struct {
 	DegradedAfterFailures int `json:"degraded_after_failures"`
 }
 
+// Schedule 排程設定
+type Schedule struct {
+	// OpenCron 為 5 欄位 cron 式（如 "0 9 * * *"）。
+	// 設定後：閒置關閉 → 等下個排程時間再開；開著時排程到點不動作。
+	// 留空 → 不排程（開機即維持；若 idle 關閉則需手動/重啟再開）。
+	OpenCron string `json:"open_cron,omitempty"`
+}
+
 // Config 為整體設定
 type Config struct {
 	Server    Server    `json:"server"`
 	Forwards  []Forward `json:"forwards"`
 	Idle      Idle      `json:"idle"`
 	Reconnect Reconnect `json:"reconnect"`
+	Schedule  Schedule  `json:"schedule"`
 	SSHPath   string    `json:"ssh_path,omitempty"` // 留空則自動偵測
 }
 
@@ -148,6 +157,7 @@ func Sample() []byte {
 		},
 		Idle:      Idle{WindowSeconds: 300, MinKB: 8},
 		Reconnect: Reconnect{MaxBackoffSeconds: 60, DegradedAfterFailures: 10},
+		Schedule:  Schedule{OpenCron: ""},
 	}
 	b, _ := json.MarshalIndent(c, "", "  ")
 	return append(b, '\n')
