@@ -30,6 +30,7 @@ import (
 	"lrssh/internal/gui"
 	"lrssh/internal/keystore"
 	"lrssh/internal/schedule"
+	"lrssh/internal/singleton"
 	"lrssh/internal/sshrunner"
 	"lrssh/internal/supervisor"
 	"lrssh/internal/transport"
@@ -193,8 +194,22 @@ func runPinHost(cfgPath string, logger *log.Logger) {
 		cfg.Server.KnownHostsFile, strings.TrimSpace(string(out)))
 }
 
+// lockSingleton 確保同一設定只有一個實例；已有實例則結束。
+func lockSingleton(path string, logger *log.Logger) func() {
+	rel, ok, err := singleton.Acquire(absOr(path, logger))
+	if err != nil {
+		logger.Printf("警告：單一實例檢查失敗，繼續執行: %v", err)
+		return func() {}
+	}
+	if !ok {
+		logger.Fatalf("另一個 lrssh 實例已在使用此設定（%s），結束", path)
+	}
+	return rel
+}
+
 func runDaemon(path string, logger *log.Logger) {
 	logger.Printf("lrssh daemon 啟動（無頭）")
+	defer lockSingleton(path, logger)()
 	_, sched, sup := prepare(path, logger)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -206,6 +221,7 @@ func runDaemon(path string, logger *log.Logger) {
 
 func runTray(path string, logger *log.Logger) {
 	logger.Printf("lrssh tray 啟動")
+	defer lockSingleton(path, logger)()
 	_, sched, sup := prepare(path, logger)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
