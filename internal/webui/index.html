@@ -60,10 +60,10 @@
   .step .num{width:26px;height:26px;flex:none;border-radius:50%;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:var(--f-sm);color:var(--mut);transition:background .2s,color .2s}
   .step .st-title{font-weight:600}
   .step .st-tag{margin-left:auto;font-size:var(--f-xs);color:var(--mut)}
-  .step-body{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .28s ease,opacity .2s ease}
+  .step-body{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .28s ease,opacity .2s ease,visibility 0s linear .28s}
   .step-body>.inner{overflow:hidden;padding:0 18px 0 56px}
   .step.current{border-color:var(--acc-d);border-left:3px solid var(--acc)}
-  .step.current .step-body{grid-template-rows:1fr;opacity:1}
+  .step.current .step-body{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .28s ease,opacity .2s ease}
   .step.current .step-body>.inner{padding-bottom:18px}
   .step.current .num{background:var(--acc-d);border-color:var(--acc);color:#fff}
   .step.done .num{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
@@ -72,14 +72,8 @@
   .step.locked{opacity:.5}
   .step.locked .step-head{cursor:not-allowed}
   /* dashboard */
-  .bigstatus{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-5);border-radius:var(--r);border:1px solid var(--line);background:var(--panel);margin-bottom:var(--sp-4);position:relative;overflow:hidden}
-  .bigstatus .ring{width:54px;height:54px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:26px;border:2px solid var(--line)}
-  .bigstatus.s-on .ring{border-color:var(--acc);color:var(--acc);box-shadow:0 0 18px -4px var(--acc)}
-  .bigstatus.s-mid .ring{border-color:var(--warn);color:var(--warn)}
-  .bigstatus.s-err .ring{border-color:var(--err);color:var(--err)}
-  .bigstatus .big{font-size:var(--f-xl);font-weight:700}
-  .bigstatus .sub{color:var(--mut);font-size:var(--f-sm);margin-top:2px}
-  .bigstatus.cele::after{content:"";position:absolute;left:44px;top:50%;width:54px;height:54px;border-radius:50%;border:2px solid var(--acc);transform:translate(-50%,-50%);animation:ripple .7s ease-out}
+  .hero.cele{animation:heroglow .9s ease}
+  @keyframes heroglow{0%{box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 0 0 0 rgba(94,234,212,0)}45%{box-shadow:0 0 26px -2px rgba(94,234,212,.55)}100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 0 0 0 rgba(94,234,212,0)}}
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-3);margin-bottom:var(--sp-4)}
   .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-4)}
   .stat .n{font-size:var(--f-xl);font-weight:700}.stat .l{color:var(--mut);font-size:var(--f-xs);margin-top:var(--sp-1)}
@@ -118,6 +112,13 @@
   @keyframes pop{0%{transform:scale(.97);opacity:.5}100%{transform:scale(1);opacity:1}}
   .cele .big{animation:pop .5s ease}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  @media (max-width:560px){
+    header{flex-wrap:wrap} main{padding:var(--sp-4)}
+    .two,.stats{grid-template-columns:1fr}
+    .chan{width:100%;max-width:240px} .intro{flex-direction:column;align-items:flex-start}
+    .stat .n{font-size:18px;word-break:break-all}
+    .step-body>.inner{padding-left:18px}
+  }
 </style>
 </head>
 <body>
@@ -288,7 +289,10 @@ $('#banner-go').onclick=()=>{ if(nextId){manualStep=null;setCurrent(nextId);cons
 $$('.step-head').forEach(h=>h.onclick=()=>{const li=h.parentElement;if(li.classList.contains('locked'))return;manualStep=li.dataset.step;setCurrent(manualStep);});
 function setCurrent(id){$$('.step').forEach(li=>{const on=li.dataset.step===id;li.classList.toggle('current',on);li.querySelector('.step-head').setAttribute('aria-expanded',on);});}
 
-async function tick(){
+const HINTS={config:'填寫 B 端網址與帳號',key:'產生這台電腦的身分金鑰',deployB:'在 Mac 上完成部署（本頁有逐步指令）',pin:'核對並記住 B 端的身分指紋',connect:'建立通道連線'};
+let ticking=false;
+async function tick(){ if(ticking)return; ticking=true; try{ await tickInner(); } finally{ ticking=false; } }
+async function tickInner(){
   let st; try{st=await (await api('/api/status')).json();}catch(e){$('#pill-tx').textContent='管理服務可能已關閉，請重新啟動 Wisp';return;}
   let [t,ic,cls]=STATE[st.state]||STATE.CLOSED;
   const configured = st.config && st.config.user && st.config.user!=='CHANGE_ME_mac_user' && st.config.host;
@@ -296,6 +300,11 @@ async function tick(){
   const pill=$('#pill'); if(pill.className!=='pill '+cls){pill.className='pill '+cls;} if($('#pill-ic').textContent!==ic)$('#pill-ic').textContent=ic;
   if($('#pill-tx').textContent!==t)$('#pill-tx').textContent=t;
   if(st.config && !prefilled){prefill(st.config);prefilled=true;}
+  // 已連線且非手動重設：直接顯示儀表板，省去每輪的 B 端探測/子行程
+  if(st.state==='CONNECTED' && !forceSetup){
+    $('#view-setup').classList.add('hide'); $('#view-dash').classList.remove('hide'); $('#banner').classList.add('hide');
+    fillDash(st); if(lastConnected===false){celebrate();$('#dash-title').focus();} lastConnected=true; return;
+  }
   let pr; try{pr=await (await api('/api/progress')).json();}catch(e){return;}
   renderProgress(pr,st);
 }
@@ -322,7 +331,7 @@ function renderProgress(pr,st){
     const on=id===cur; li.classList.toggle('current',on); head.setAttribute('aria-expanded', on&&!locked);
   });
 
-  if(nextId){$('#banner').classList.remove('hide');$('#banner-tx').textContent=pr.nextHint;} else {$('#banner').classList.add('hide');}
+  if(nextId){$('#banner').classList.remove('hide');$('#banner-tx').textContent=HINTS[nextId]||pr.nextHint;} else {$('#banner').classList.add('hide');}
 
   if(everDone.has('key') && !keyLineLoaded){ keyLineLoaded=true; fillAuthLine(); }
   if(!deployLoaded){deployLoaded=true;loadDeploy();}
@@ -355,7 +364,7 @@ async function saveSetup(){
   const body={host:$('#f-host').value,wssUrl:$('#f-wss').value,user:$('#f-user').value,remote:+$('#f-remote').value,local:+$('#f-local').value};
   const d=await (await api('/api/setup',{method:'POST',body:JSON.stringify(body)})).json(); loading(btn,false);
   $('#m-config').textContent=d.ok?'已儲存':friendly(d.error); $('#m-config').className='msg '+(d.ok?'ok':'err');
-  if(d.ok){prefilled=false;deployLoaded=false;manualStep=null;tick();}
+  if(d.ok){prefilled=false;deployLoaded=false;manualStep=null;everDone.clear();bSkipped=false;keyLineLoaded=false;tick();}
 }
 async function doKeygen(){
   const btn=$('#b-key'); loading(btn,true,'產生中…'); $('#m-key').textContent='';
