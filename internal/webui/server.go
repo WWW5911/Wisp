@@ -70,6 +70,8 @@ func (s *Server) Start(ctx context.Context) error {
 	mux.HandleFunc("/api/autostart", s.auth(s.handleAutostart))
 	mux.HandleFunc("/api/logs", s.auth(s.handleLogs))
 	mux.HandleFunc("/api/deployguide", s.auth(s.handleDeployGuide))
+	mux.HandleFunc("/api/progress", s.auth(s.handleProgress))
+	mux.HandleFunc("/api/setup", s.auth(s.handleSetup))
 
 	srv := &http.Server{Handler: mux}
 	go func() { <-ctx.Done(); srv.Close() }()
@@ -367,3 +369,153 @@ func (s *Server) handleDeployGuide(w http.ResponseWriter, r *http.Request) {
 }
 
 func itoa(n int) string { return fmt.Sprintf("%d", n) }
+
+// probeB 以 3 秒逾時探測 B 端 https 是否就緒（憑證需有效）。
+func probeB(domain string) bool {
+	if domain == "" {
+		return false
+	}
+	c := &http.Client{Timeout: 3 * time.Second}
+	resp, err := c.Get("https://" + domain + "/")
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return true
+}
+
+func keyPresent(cfg *config.Config) bool {
+	pubPath := strings.TrimSuffix(cfg.Server.IdentityDPAPI, ".dpapi") + ".pub"
+	if cfg.Server.IdentityDPAPI == "" {
+		return cfg.Server.IdentityFile != "" && fileExists(cfg.Server.IdentityFile)
+	}
+	return fileExists(pubPath)
+}
+
+func fileExists(p string) bool {
+	if p == "" {
+		return false
+	}
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+func hostPinned(cfg *config.Config) bool {
+	if cfg.Server.KnownHostsFile == "" {
+		return false
+	}
+	return exec.Command(cfg.SSHKeygenPath(), "-F", cfg.Server.Host, "-f", cfg.Server.KnownHostsFile).Run() == nil
+}
+
+// handleProgress 以 doctor 式邏輯回傳每步完成狀態與「下一步」。
+func (s *Server) handleProgress(w http.ResponseWriter, r *http.Request) {
+	type pstep struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+		Done  bool   `json:"done"`
+	}
+	cfg, err := config.Load(s.mgr.CfgPath())
+	connected := s.mgr.State().String() == "CONNECTED"
+
+	cfgOK := err == nil
+	userSet := cfgOK && cfg.Server.User != "" && cfg.Server.User != "CHANGE_ME_mac_user" && cfg.Server.Host != ""
+	hasKey := cfgOK && keyPresent(cfg)
+	domain := ""
+	if cfgOK {
+		domain = cfg.Server.Host
+		if cfg.Server.WSSURL != "" {
+			if u, e := url.Parse(cfg.Server.WSSURL); e == nil && u.Hostname() != "" {
+				domain = u.Hostname()
+			}
+		}
+	}
+	bReady := domain != "" && probeB(domain)
+	pinned := cfgOK && hostPinned(cfg)
+
+	steps := []pstep{
+		{"config", "設定連線目標", userSet},
+		{"key", "產生金鑰", hasKey},
+		{"deployB", "部署 B 端（Mac）", bReady},
+		{"pin", "核對 B 端身分", pinned},
+		{"connect", "建立連線", connected},
+	}
+	next := ""
+	nextHint := ""
+	for _, st := range steps {
+		if !st.Done {
+			next = st.ID
+			break
+		}
+	}
+	switch next {
+	case "config":
+		nextHint = "填寫 B 端網址與帳號"
+	case "key":
+		nextHint = "產生這台電腦的身分金鑰"
+	case "deployB":
+		nextHint = "在 Mac 上完成部署（本頁有逐步指令）"
+	case "pin":
+		nextHint = "核對並記住 B 端的身分指紋"
+	case "connect":
+		nextHint = "建立通道連線"
+	case "":
+		nextHint = "全部完成，通道已連線"
+	}
+	writeJSON(w, map[string]any{
+		"ok": cfgOK, "steps": steps, "next": next, "nextHint": nextHint,
+		"connected": connected, "bReady": bReady, "domain": domain,
+	})
+}
+
+// handleSetup 以表單欄位安全地寫入設定（保留其他欄位，自動帶入金鑰/known_hosts 預設路徑）。
+func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Host, WSSURL, User string
+		Remote, Local      int
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	path := s.mgr.CfgPath()
+	var c config.Config
+	if b, err := os.ReadFile(path); err == nil {
+		b = []byte(strings.TrimPrefix(string(b), "\ufeff"))
+		json.Unmarshal(b, &c)
+	} else {
+		json.Unmarshal(config.Sample(), &c)
+	}
+	c.Server.Host = strings.TrimSpace(req.Host)
+	c.Server.WSSURL = strings.TrimSpace(req.WSSURL)
+	c.Server.User = strings.TrimSpace(req.User)
+	if req.Remote > 0 && req.Local > 0 {
+		c.Forwards = []config.Forward{{Remote: req.Remote, Local: req.Local, LocalHost: "localhost"}}
+	}
+	if c.Server.IdentityDPAPI == "" {
+		c.Server.IdentityDPAPI = "./keys/id_ed25519.dpapi"
+	}
+	if c.Server.KnownHostsFile == "" {
+		c.Server.KnownHostsFile = "./keys/known_hosts"
+	}
+	out, err := json.MarshalIndent(&c, "", "  ")
+	if err != nil {
+		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, out, 0o600); err != nil {
+		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	if _, err := config.Load(tmp); err != nil {
+		os.Remove(tmp)
+		writeJSON(w, map[string]any{"ok": false, "error": "設定無效: " + err.Error()})
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true})
+}
