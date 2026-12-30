@@ -77,6 +77,14 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 	mux := http.NewServeMux()
 	mux.Handle(path, s.Bridge)
+	// 非通道路徑回一個無害頁面，讓這台對外更像普通 HTTPS 網站。
+	if path != "/" {
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("It works.\n"))
+		})
+	}
 
 	srv := &http.Server{Addr: s.Listen, Handler: mux}
 	go func() {
