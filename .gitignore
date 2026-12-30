@@ -1,0 +1,11 @@
+# build
+/bin/
+
+# secrets & live config
+/keys/
+lrssh.json
+
+# go
+*.exe
+*.test
+*.out

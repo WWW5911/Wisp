@@ -1,0 +1,154 @@
+// Package config loads and validates lrssh configuration.
+//
+// PoC 階段採 stdlib JSON（零外部相依）；YAML 可於後續加入。
+package config
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"runtime"
+)
+
+// utf8BOM 為 Windows 編輯器常見的位元組順序標記。
+var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
+
+// Forward 描述一條反向轉發： B:Remote -> A:LocalHost:Local
+type Forward struct {
+	Remote    int    `json:"remote"`               // B 端監聽埠
+	Local     int    `json:"local"`                // A 端目標埠
+	LocalHost string `json:"local_host,omitempty"` // A 端目標主機，預設 localhost
+}
+
+// Server 為 B 端（固定 IP）連線資訊
+type Server struct {
+	Host           string `json:"host"`
+	Port           int    `json:"port"`  // B 的 ssh 埠；WSS 模式下此值僅供 known_hosts 標示
+	User           string `json:"user"`
+	IdentityFile   string `json:"identity_file,omitempty"`
+	KnownHostsFile string `json:"known_hosts_file,omitempty"`
+	// GatewayPorts 為 true 時以 0.0.0.0 綁定（需 B 端 sshd 允許）；
+	// 預設 false → localhost 綁定（較安全，B 本機 ssh 連入即可）。
+	GatewayPorts bool `json:"gateway_ports,omitempty"`
+	// WSSURL 若設定，ssh 將透過此 WebSocket(TLS) 端點走 ProxyCommand，
+	// 把流量偽裝成 HTTPS（見 ARCHITECTURE.md §2）。留空則 443/22 直連。
+	WSSURL string `json:"wss_url,omitempty"`
+	// WSSInsecure 略過 TLS 憑證驗證，僅供自簽憑證測試，正式環境請勿開啟。
+	WSSInsecure bool `json:"wss_insecure,omitempty"`
+}
+
+// Idle 閒置關閉設定
+type Idle struct {
+	WindowSeconds int `json:"window_seconds"` // 滑動窗秒數
+	MinKB         int `json:"min_kb"`         // 窗內增量低於此 KB 判閒置
+}
+
+// Reconnect 重連策略
+type Reconnect struct {
+	MaxBackoffSeconds     int `json:"max_backoff_seconds"`
+	DegradedAfterFailures int `json:"degraded_after_failures"`
+}
+
+// Config 為整體設定
+type Config struct {
+	Server    Server    `json:"server"`
+	Forwards  []Forward `json:"forwards"`
+	Idle      Idle      `json:"idle"`
+	Reconnect Reconnect `json:"reconnect"`
+	SSHPath   string    `json:"ssh_path,omitempty"` // 留空則自動偵測
+}
+
+// Load 讀取設定檔並套用預設值與驗證。
+func Load(path string) (*Config, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("讀取設定檔失敗: %w", err)
+	}
+	b = bytes.TrimPrefix(b, utf8BOM) // 容忍 Windows 編輯器的 UTF-8 BOM
+	var c Config
+	if err := json.Unmarshal(b, &c); err != nil {
+		return nil, fmt.Errorf("解析設定檔失敗: %w", err)
+	}
+	c.applyDefaults()
+	if err := c.validate(); err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+func (c *Config) applyDefaults() {
+	if c.Server.Port == 0 {
+		c.Server.Port = 22
+	}
+	if c.Idle.WindowSeconds == 0 {
+		c.Idle.WindowSeconds = 300
+	}
+	if c.Idle.MinKB == 0 {
+		c.Idle.MinKB = 8
+	}
+	if c.Reconnect.MaxBackoffSeconds == 0 {
+		c.Reconnect.MaxBackoffSeconds = 60
+	}
+	if c.Reconnect.DegradedAfterFailures == 0 {
+		c.Reconnect.DegradedAfterFailures = 10
+	}
+	for i := range c.Forwards {
+		if c.Forwards[i].LocalHost == "" {
+			c.Forwards[i].LocalHost = "localhost"
+		}
+	}
+	if c.SSHPath == "" {
+		c.SSHPath = DefaultSSHPath()
+	}
+}
+
+func (c *Config) validate() error {
+	if c.Server.Host == "" {
+		return fmt.Errorf("server.host 未設定")
+	}
+	if c.Server.User == "" {
+		return fmt.Errorf("server.user 未設定")
+	}
+	if len(c.Forwards) == 0 {
+		return fmt.Errorf("forwards 至少需一條")
+	}
+	for i, f := range c.Forwards {
+		if f.Remote <= 0 || f.Local <= 0 {
+			return fmt.Errorf("forwards[%d] 埠無效", i)
+		}
+	}
+	return nil
+}
+
+// DefaultSSHPath 回傳平台預設 ssh 路徑。
+func DefaultSSHPath() string {
+	if runtime.GOOS == "windows" {
+		return `C:\Windows\System32\OpenSSH\ssh.exe`
+	}
+	return "ssh"
+}
+
+// Sample 產生範例設定內容。
+func Sample() []byte {
+	c := Config{
+		Server: Server{
+			Host:           "b.example.com",
+			Port:           22,
+			User:           "tunnel",
+			IdentityFile:   "./keys/id_ed25519",
+			KnownHostsFile: "./keys/known_hosts",
+			GatewayPorts:   false,
+			WSSURL:         "wss://b.example.com/tunnel",
+			WSSInsecure:    false,
+		},
+		Forwards: []Forward{
+			{Remote: 7022, Local: 22, LocalHost: "localhost"},
+			{Remote: 7389, Local: 3389, LocalHost: "localhost"},
+		},
+		Idle:      Idle{WindowSeconds: 300, MinKB: 8},
+		Reconnect: Reconnect{MaxBackoffSeconds: 60, DegradedAfterFailures: 10},
+	}
+	b, _ := json.MarshalIndent(c, "", "  ")
+	return append(b, '\n')
+}

@@ -1,0 +1,20 @@
+# B 端（固定 IP）Caddy 設定
+#
+# 角色：:443 終結 TLS（自動 Let's Encrypt 憑證），把 /tunnel 的 WebSocket
+# 反向代理到本機 lrssh wsserver；其餘路徑放一個真實網站，強化「這就是一台
+# 普通 HTTPS 伺服器」的偽裝（N1）。
+#
+# 把 b.example.com 換成你的網域。reverse_proxy 會自動處理 WebSocket upgrade。
+
+b.example.com {
+	# 反向通道入口：WebSocket -> 本機 lrssh wsserver -> sshd
+	handle /tunnel {
+		reverse_proxy 127.0.0.1:8022
+	}
+
+	# 其餘路徑：放真實內容（靜態網站、反代某服務…）。
+	# 預設先回一個無害頁面；正式環境建議換成真的網站以提升可信度。
+	handle {
+		respond "It works." 200
+	}
+}

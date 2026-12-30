@@ -1,0 +1,8 @@
+# 原始碼統一用 LF，避免跨平台換行雜訊
+* text=auto eol=lf
+*.go text eol=lf
+*.md text eol=lf
+*.mod text eol=lf
+*.sum text eol=lf
+Caddyfile text eol=lf
+*.exe binary
