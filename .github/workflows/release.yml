@@ -1,0 +1,35 @@
+name: Release
+
+# 推送 vX.Y.Z 標籤即交叉編譯全平台並建立 GitHub Release。
+#   git tag v1.0.0 && git push origin v1.0.0
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write  # 建立 Release 需要
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: 建置發布產物
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: bash scripts/build-release.sh
+
+      - name: 建立 Release 並上傳產物
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/SHA256SUMS
+          generate_release_notes: true
+          fail_on_unmatched_files: true

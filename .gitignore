@@ -9,3 +9,6 @@ lrssh.json
 *.exe
 *.test
 *.out
+
+# 發布產物
+/dist/

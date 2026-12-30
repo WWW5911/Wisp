@@ -1,4 +1,6 @@
-# lrssh — 長連線反向 SSH 通道
+# Wisp — 長連線反向 SSH 通道
+
+> 指令與模組名稱為 `lrssh`；**Wisp** 為專案／發布名稱。
 
 在無固定 IP 的機器（A）上常駐，主動連到有固定 IP 的機器（B），建立 `ssh -R` 反向通道，
 讓 B 能回連 A 做**遠端資料備份同步**等用途。以原生 ssh 承載、流量偽裝成 HTTPS(WSS)，
@@ -6,6 +8,12 @@
 
 - 需求與設計：見 [REQUIREMENTS.md](REQUIREMENTS.md)、[ARCHITECTURE.md](ARCHITECTURE.md)
 - B 端部署：見 [server/README.md](server/README.md)
+
+## 下載
+
+各平台預編譯檔見 [Releases](../../releases)：Windows 壓縮檔含 `lrssh.exe`（CLI）與
+`lrssh-tray.exe`（GUI），Linux/macOS 壓縮檔含 `lrssh`（B 端 wsserver）。
+以 `SHA256SUMS` 核對後解壓即用；版本可用 `lrssh --version` 查看。
 
 ## 建置
 
@@ -22,6 +30,17 @@ go build -ldflags "-s -w -H windowsgui" -o bin\lrssh-tray.exe ./cmd/lrssh
 > 兩者功能相同，差別在子系統：`lrssh-tray.exe` 無主控台視窗，適合 GUI/自啟；
 > `lrssh.exe` 有主控台，適合 CLI 與除錯。GUI 版由終端機執行 CLI 子命令時，
 > 會 AttachConsole 到父主控台以顯示輸出。
+
+### 發布
+
+CI 於 `main`/`master` 與 PR 跑 `go vet` + `go test`（Linux/Windows）並驗證六平台交叉編譯。
+推送 `vX.Y.Z` 標籤即由 GitHub Actions 建置全平台產物並建立 Release：
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+本機預演：`VERSION=v1.0.0 scripts/build-release.sh`（產物在 `dist/`）。
 
 ## 子命令
 

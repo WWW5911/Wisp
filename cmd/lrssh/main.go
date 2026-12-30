@@ -36,9 +36,13 @@ import (
 	"lrssh/internal/transport"
 )
 
+// version 於建置時以 -ldflags "-X main.version=..." 注入；本機建置為 dev。
+var version = "dev"
+
 func main() {
 	var (
 		cfgPath  = flag.String("config", "lrssh.json", "設定檔路徑")
+		showVer  = flag.Bool("version", false, "印出版本後結束")
 		daemon   = flag.Bool("daemon", false, "A 端：啟動守護行程（無頭）")
 		tray     = flag.Bool("tray", false, "A 端：啟動系統匣 GUI（含守護）")
 		doInit   = flag.Bool("init", false, "產生範例設定檔後結束")
@@ -65,6 +69,8 @@ func main() {
 	logger := log.New(os.Stderr, "", log.LstdFlags)
 
 	switch {
+	case *showVer:
+		fmt.Printf("lrssh %s\n", version)
 	case *doInit:
 		runInit(*cfgPath, logger)
 	case *keygen:
