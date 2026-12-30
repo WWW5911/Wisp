@@ -44,6 +44,7 @@ func main() {
 		doInit   = flag.Bool("init", false, "產生範例設定檔後結束")
 		keygen   = flag.Bool("keygen", false, "產生 ed25519 金鑰（DPAPI 加密存放）並印出 B 端 authorized_keys 行")
 		pinHost  = flag.Bool("pin-host", false, "首次連線以 accept-new 記錄 B 的 host key 並印出指紋")
+		doctor   = flag.Bool("doctor", false, "診斷目前設定狀態並列出接下來該做的步驟")
 		wstunnel = flag.Bool("wstunnel", false, "A 端：作為 ssh ProxyCommand 的 WSS 轉接")
 		insecure = flag.Bool("insecure", false, "WSS 略過 TLS 憑證驗證（僅測試）")
 
@@ -70,6 +71,8 @@ func main() {
 		runKeygen(*cfgPath, logger)
 	case *pinHost:
 		runPinHost(*cfgPath, logger)
+	case *doctor:
+		runDoctor(*cfgPath)
 	case *install:
 		mode := "--daemon"
 		if *tray {
@@ -89,8 +92,110 @@ func main() {
 	case *tray:
 		runTray(*cfgPath, logger)
 	default:
-		flag.Usage()
-		os.Exit(2)
+		runGuide()
+	}
+}
+
+func runGuide() {
+	fmt.Print(`lrssh — 反向 SSH 通道工具
+
+常用命令（A 端，這台無固定 IP 的機器）：
+  lrssh --init            產生設定檔 lrssh.json
+  lrssh --keygen          產生金鑰（DPAPI 加密）並印出 B 端 authorized_keys 行
+  lrssh --pin-host        首次記錄 B 的 host key 指紋
+  lrssh --daemon          啟動無頭守護
+  lrssh-tray --tray       啟動系統匣 GUI（含守護）
+  lrssh --install --tray  登入自啟
+  lrssh --status          查詢自啟狀態
+  lrssh --doctor          ★ 診斷目前狀態並告訴你下一步該做什麼
+
+B 端（有固定 IP）：見 server/README-macos.md（macOS）或 server/README.md。
+
+先跑： lrssh --doctor   它會依你目前的進度指路。
+`)
+}
+
+func mark(ok bool) string {
+	if ok {
+		return "[✓]"
+	}
+	return "[ ]"
+}
+
+func fileExists(p string) bool {
+	if p == "" {
+		return false
+	}
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+// runDoctor 檢查目前設定/金鑰/pin/自啟狀態，並印出下一步。
+func runDoctor(cfgPath string) {
+	fmt.Printf("lrssh 診斷（設定檔：%s）\n\n", cfgPath)
+
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		fmt.Printf("%s 設定檔\n    ✗ %v\n\n下一步：執行  lrssh --init -config %s  後編輯它。\n", mark(false), err, cfgPath)
+		return
+	}
+	transport := "直連 " + cfg.Server.Host
+	if cfg.Server.WSSURL != "" {
+		transport = "WSS " + cfg.Server.WSSURL
+	}
+	fmt.Printf("%s 設定檔（傳輸：%s）\n", mark(true), transport)
+
+	// server.user
+	userSet := cfg.Server.User != "" && cfg.Server.User != "CHANGE_ME_mac_user"
+	fmt.Printf("%s server.user = %q\n", mark(userSet), cfg.Server.User)
+
+	// 金鑰
+	keyPresent := fileExists(cfg.Server.IdentityDPAPI) || fileExists(cfg.Server.IdentityFile)
+	keyDecrypts := false
+	if cfg.Server.IdentityDPAPI != "" && fileExists(cfg.Server.IdentityDPAPI) {
+		if _, e := keystore.LoadDecrypted(cfg.Server.IdentityDPAPI); e == nil {
+			keyDecrypts = true
+		}
+	} else if fileExists(cfg.Server.IdentityFile) {
+		keyDecrypts = true
+	}
+	fmt.Printf("%s 私鑰存在且可用\n", mark(keyPresent && keyDecrypts))
+
+	// host key 是否已 pin
+	pinned := false
+	if cfg.Server.KnownHostsFile != "" {
+		pinned = exec.Command(cfg.SSHKeygenPath(), "-F", cfg.Server.Host, "-f", cfg.Server.KnownHostsFile).Run() == nil
+	}
+	fmt.Printf("%s B 的 host key 已記錄（pin）\n", mark(pinned))
+
+	// 自啟
+	reg, task, _ := schedule.AutostartStatus()
+	fmt.Printf("%s 登入自啟（registry=%v, task=%v）\n", mark(reg || task), reg, task)
+
+	// 下一步建議
+	fmt.Printf("\n下一步：\n")
+	switch {
+	case !keyPresent:
+		fmt.Printf("  1) 產生金鑰：   lrssh --keygen -config %s\n", cfgPath)
+		fmt.Printf("     再把印出的 authorized_keys 行貼到 B 端對應帳號。\n")
+	case !userSet:
+		fmt.Printf("  1) 編輯 %s，把 server.user 改成 B(Mac) 上的登入帳號。\n", cfgPath)
+	case !pinned:
+		printAuthLine(cfg)
+		fmt.Printf("  1) 確認 B 端 wsserver/sshd 已啟動、憑證就緒。\n")
+		fmt.Printf("  2) 記錄 host key： lrssh --pin-host -config %s\n", cfgPath)
+	case !(reg || task):
+		fmt.Printf("  1) 前景試跑：     lrssh --daemon -config %s   （應看到 state -> CONNECTED）\n", cfgPath)
+		fmt.Printf("  2) 設定登入自啟： lrssh-tray --install --tray -config %s\n", cfgPath)
+	default:
+		fmt.Printf("  一切就緒。啟動： lrssh-tray --tray -config %s\n", cfgPath)
+	}
+}
+
+func printAuthLine(cfg *config.Config) {
+	pubPath := strings.TrimSuffix(cfg.Server.IdentityDPAPI, ".dpapi") + ".pub"
+	if pub, err := os.ReadFile(pubPath); err == nil {
+		fmt.Printf("  （B 端 authorized_keys 行：）\n  %s\n", keystore.AuthorizedKeysLine(pub))
 	}
 }
 

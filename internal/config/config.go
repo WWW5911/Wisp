@@ -87,7 +87,21 @@ func Load(path string) (*Config, error) {
 	if err := c.validate(); err != nil {
 		return nil, err
 	}
+	// 設定檔中的相對路徑一律以「設定檔所在資料夾」為基準，
+	// 避免自啟時工作目錄不同而找不到金鑰/known_hosts。
+	if base, berr := filepath.Abs(filepath.Dir(path)); berr == nil {
+		c.Server.IdentityFile = resolveRel(base, c.Server.IdentityFile)
+		c.Server.IdentityDPAPI = resolveRel(base, c.Server.IdentityDPAPI)
+		c.Server.KnownHostsFile = resolveRel(base, c.Server.KnownHostsFile)
+	}
 	return &c, nil
+}
+
+func resolveRel(base, p string) string {
+	if p == "" || filepath.IsAbs(p) {
+		return p
+	}
+	return filepath.Join(base, p)
 }
 
 func (c *Config) applyDefaults() {
