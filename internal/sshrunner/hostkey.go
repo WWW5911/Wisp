@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"lrssh/internal/i18n"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,7 +22,7 @@ type HostKey struct {
 }
 
 // ErrNoHostKey 表示沒有取得 host key；原因見 ScanHostKey 回傳的 output。
-var ErrNoHostKey = errors.New("沒有取得 Mac 的身分")
+var ErrNoHostKey = i18n.Errorf("沒有取得 Mac 的身分")
 
 // ScanHostKey 向 Mac 取得 host key，但只放在暫存檔，不寫入正式的 known_hosts。
 // 必須由使用者核對後再呼叫 TrustHostKey。output 為 ssh 原文，供判讀失敗原因。
@@ -90,7 +91,7 @@ func ScanHostKey(ctx context.Context, c *config.Config) (hk HostKey, output stri
 func TrustHostKey(c *config.Config, hk HostKey) error {
 	path := c.Server.KnownHostsFile
 	if path == "" {
-		return errors.New("設定未指定 known_hosts_file")
+		return i18n.Errorf("設定未指定 known_hosts_file")
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err

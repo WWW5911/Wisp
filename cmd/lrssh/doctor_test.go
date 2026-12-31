@@ -9,9 +9,11 @@ import (
 	"testing"
 
 	"lrssh/internal/config"
+	"lrssh/internal/i18n"
 )
 
 func TestNextSteps(t *testing.T) {
+	i18n.Use(i18n.ZH)
 	dpapi := config.Server{IdentityDPAPI: "k.dpapi", KnownHostsFile: "kh"}
 	plain := config.Server{IdentityFile: "k", KnownHostsFile: "kh"}
 	cases := []struct {

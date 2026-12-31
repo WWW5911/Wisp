@@ -160,8 +160,8 @@ func TestKeepOf(t *testing.T) {
 	}
 }
 
-func TestMacCommandShape(t *testing.T) {
-	got := macCommand("amy", []byte("ssh-ed25519 AAAAkey it's\n"), true)
+func TestUnixCommandShape(t *testing.T) {
+	got := unixCommand("amy", []byte("ssh-ed25519 AAAAkey it's\n"), true)
 	if !strings.HasPrefix(got, "if ") || !strings.HasSuffix(got, "\nfi") || strings.Contains(got, "#") {
 		t.Errorf("應為一整段複合指令且不含註解：\n%s", got)
 	}
@@ -171,13 +171,13 @@ func TestMacCommandShape(t *testing.T) {
 	if strings.Contains(got, "sudo") {
 		t.Error("這段不應需要 sudo")
 	}
-	if own := macCommand("amy", []byte("ssh-ed25519 AAAAkey me"), false); strings.Contains(own, "grep -v") {
+	if own := unixCommand("amy", []byte("ssh-ed25519 AAAAkey me"), false); strings.Contains(own, "grep -v") {
 		t.Errorf("不可移除使用者自備鑰匙的既有授權：\n%s", own)
 	}
 }
 
 // 以真的 shell 執行：舊的寬鬆授權行必須被換掉，別人的行必須留著，重複執行結果相同。
-func TestMacCommandRuns(t *testing.T) {
+func TestUnixCommandRuns(t *testing.T) {
 	sh, err := exec.LookPath("sh")
 	if err != nil {
 		t.Skip("沒有 sh")
@@ -193,14 +193,14 @@ func TestMacCommandRuns(t *testing.T) {
 	pub := []byte("ssh-ed25519 AAAAkey wisp\n")
 	want := "ssh-rsa OTHER someone\n" + keystore.AuthorizedKeysLine(pub) + "\n"
 	for i := range 2 {
-		cmd := exec.Command(sh, "-c", macCommand(strings.TrimSpace(string(who)), pub, true))
+		cmd := exec.Command(sh, "-c", unixCommand(strings.TrimSpace(string(who)), pub, true))
 		cmd.Env = append(os.Environ(), "HOME="+filepath.ToSlash(home))
 		out, _ := cmd.CombinedOutput()
 		if b, _ := os.ReadFile(auth); string(b) != want {
 			t.Fatalf("第 %d 次後內容為：\n%s\n輸出：%s", i+1, b, out)
 		}
 	}
-	cmd := exec.Command(sh, "-c", macCommand("not-me", []byte("ssh-ed25519 NEW x"), true))
+	cmd := exec.Command(sh, "-c", unixCommand("not-me", []byte("ssh-ed25519 NEW x"), true))
 	cmd.Env = append(os.Environ(), "HOME="+filepath.ToSlash(home))
 	cmd.Run()
 	if b, _ := os.ReadFile(auth); string(b) != want {

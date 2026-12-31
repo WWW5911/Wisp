@@ -1,7 +1,7 @@
 package keystore
 
 import (
-	"fmt"
+	"lrssh/internal/i18n"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,7 +44,7 @@ func GenerateEd25519(sshKeygenPath, comment string) (priv, pub []byte, err error
 	kf := filepath.Join(dir, "k")
 	out, err := proc.Command(sshKeygenPath, "-t", "ed25519", "-N", "", "-C", comment, "-f", kf).CombinedOutput()
 	if err != nil {
-		return nil, nil, fmt.Errorf("ssh-keygen 失敗: %v: %s", err, strings.TrimSpace(string(out)))
+		return nil, nil, i18n.Errorf("ssh-keygen 失敗: %v: %s", err, strings.TrimSpace(string(out)))
 	}
 	if priv, err = os.ReadFile(kf); err != nil {
 		return nil, nil, err
@@ -77,7 +77,7 @@ func PublicFromPrivate(sshKeygenPath string, priv []byte) ([]byte, error) {
 	}
 	out, err := proc.Command(sshKeygenPath, "-y", "-f", kf).Output()
 	if err != nil {
-		return nil, fmt.Errorf("ssh-keygen -y 失敗: %v", err)
+		return nil, i18n.Errorf("ssh-keygen -y 失敗: %v", err)
 	}
 	return out, nil
 }

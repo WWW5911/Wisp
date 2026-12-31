@@ -6,6 +6,7 @@ package sshrunner
 import (
 	"context"
 	"fmt"
+	"lrssh/internal/i18n"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -125,7 +126,7 @@ func prepare(ctx context.Context, c *config.Config, hostKeyMode string) (cmd *ex
 	if c.Server.IdentityDPAPI != "" {
 		plain, derr := keystore.LoadDecrypted(c.Server.IdentityDPAPI)
 		if derr != nil {
-			return nil, cleanup, fmt.Errorf("解密私鑰失敗: %w", derr)
+			return nil, cleanup, i18n.Errorf("解密私鑰失敗: %w", derr)
 		}
 		f, ferr := os.CreateTemp("", fmt.Sprintf("%s%d-", tempKeyPrefix, os.Getpid()))
 		if ferr != nil {

@@ -39,3 +39,47 @@ jobs:
             echo "== $t =="
             GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/lrssh
           done
+
+  peer-install:
+    # 在真的系統上跑對方那台的安裝腳本，並確認從 443 走得到 sshd。
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: 準備檔案與自簽憑證
+        run: |
+          mkdir stage && cp server/setup-* stage/
+          go build -o "stage/lrssh$(go env GOEXE)" ./cmd/lrssh
+          cd stage
+          MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+            -addext subjectAltName=DNS:localhost -keyout private.key.pem -out domain.cert.pem
+      - name: 打開 SSH
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo systemctl start ssh ;;
+            macOS) sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist || true ;;
+            Windows) powershell -Command "if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) { Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 }; Start-Service sshd" ;;
+          esac
+      - name: 安裝（跑兩次，重裝也要成功）
+        working-directory: stage
+        run: |
+          for i in 1 2; do
+            case "$RUNNER_OS" in
+              Linux) sudo bash setup-linux.sh ;;
+              macOS) sudo bash setup-macos.sh ;;
+              Windows) powershell -ExecutionPolicy Bypass -File ./setup-windows.ps1 ;;
+            esac
+          done
+          sleep 2
+      - name: 從 443 走到 sshd
+        run: WISP_PROBE=wss://localhost/tunnel go test ./internal/transport -run TestProbeInstalled -v -count=1

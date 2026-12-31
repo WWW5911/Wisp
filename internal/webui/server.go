@@ -5,12 +5,14 @@
 package webui
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"lrssh/internal/i18n"
 	"net"
 	"net/http"
 	"os"
@@ -82,6 +84,7 @@ func (s *Server) Start(ctx context.Context) error {
 	mux.HandleFunc("POST /api/identity", s.auth(s.handleIdentity))
 	mux.HandleFunc("POST /api/trust", s.auth(s.handleTrust))
 	mux.HandleFunc("POST /api/autostart", s.auth(s.handleAutostart))
+	mux.HandleFunc("POST /api/lang", s.auth(s.handleLang))
 
 	srv := &http.Server{Handler: mux}
 	go func() { <-ctx.Done(); srv.Close() }()
@@ -92,7 +95,7 @@ func (s *Server) Start(ctx context.Context) error {
 func (s *Server) auth(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("t") != s.token && r.Header.Get("X-Token") != s.token {
-			http.Error(w, "這個網址已失效，請從系統匣的 Wisp 圖示重新開啟。", http.StatusUnauthorized)
+			http.Error(w, i18n.T("這個網址已失效，請從系統匣的 Wisp 圖示重新開啟。"), http.StatusUnauthorized)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -118,7 +121,10 @@ func fail(w http.ResponseWriter, code, detail string) {
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(indexHTML)
+	page := bytes.Replace(indexHTML, []byte(`<html lang="zh-Hant"`), []byte(`<html lang="`+i18n.Lang()+`"`), 1)
+	var catalog bytes.Buffer
+	json.HTMLEscape(&catalog, i18n.Catalog())
+	w.Write(bytes.Replace(page, []byte("/*EN*/{}"), catalog.Bytes(), 1))
 }
 
 // cached 為短期快取，避免每次輪詢都啟動子行程。
@@ -214,7 +220,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	configured := len(cfg.Server.UneditedFields()) == 0
 	resp["configured"] = configured
 	resp["config"] = map[string]any{
-		"host": cfg.Server.Host, "user": cfg.Server.User, "port": cfg.Server.Port,
+		"os": cfg.Server.OS, "host": cfg.Server.Host, "user": cfg.Server.User, "port": cfg.Server.Port,
 		"wssUrl": cfg.Server.WSSURL, "forwards": cfg.Forwards, "keep": keepOf(cfg),
 	}
 	s.mu.Lock()
@@ -296,6 +302,14 @@ func (s *Server) handleAutostart(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	if err != nil {
 		fail(w, "autostart", err.Error())
+		return
+	}
+	ok(w)
+}
+
+func (s *Server) handleLang(w http.ResponseWriter, r *http.Request) {
+	if err := i18n.Save(r.URL.Query().Get("to")); err != nil {
+		fail(w, "other", err.Error())
 		return
 	}
 	ok(w)

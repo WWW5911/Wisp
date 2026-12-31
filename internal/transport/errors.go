@@ -5,8 +5,8 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
-	"fmt"
 	"io"
+	"lrssh/internal/i18n"
 	"net"
 	"net/http"
 	"os"
@@ -88,7 +88,7 @@ func dial(ctx context.Context, wsURL string, opt ClientOptions) (*websocket.Conn
 		if resp != nil {
 			code = CodePath
 		}
-		return nil, &Error{Code: code, Err: fmt.Errorf("WSS 連線失敗: %w", err)}
+		return nil, &Error{Code: code, Err: i18n.Errorf("WSS 連線失敗: %w", err)}
 	}
 	c.SetReadLimit(-1) // 關閉單一訊息大小上限：大量備份傳輸用（NetConn 自行分幀）
 	return c, nil
@@ -119,10 +119,10 @@ func expectBanner(c net.Conn) error {
 	_ = c.SetReadDeadline(time.Now().Add(4 * time.Second))
 	b := make([]byte, 4)
 	if _, err := io.ReadFull(c, b); err != nil {
-		return &Error{Code: CodeNoSSHD, Err: fmt.Errorf("連得到，但沒有 SSH 服務回應: %w", err)}
+		return &Error{Code: CodeNoSSHD, Err: i18n.Errorf("連得到，但沒有 SSH 服務回應: %w", err)}
 	}
 	if !strings.HasPrefix(string(b), "SSH-") {
-		return &Error{Code: CodeNoSSHD, Err: fmt.Errorf("回應的不是 SSH 服務（開頭為 %q）", b)}
+		return &Error{Code: CodeNoSSHD, Err: i18n.Errorf("回應的不是 SSH 服務（開頭為 %q）", b)}
 	}
 	return nil
 }

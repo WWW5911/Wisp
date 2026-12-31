@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"lrssh/internal/i18n"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -33,8 +34,16 @@ type Forward struct {
 	LocalHost string `json:"local_host,omitempty"` // A 端目標主機，預設 127.0.0.1
 }
 
+// B 端的系統；決定介面給的步驟與指令，不影響連線方式。
+const (
+	Mac     = "mac"
+	Linux   = "linux"
+	Windows = "windows"
+)
+
 // Server 為 B 端（固定 IP）連線資訊
 type Server struct {
+	OS           string `json:"os,omitempty"` // mac（預設）、linux 或 windows
 	Host         string `json:"host"`
 	Port         int    `json:"port"` // B 的 ssh 埠；WSS 模式下此值僅供 known_hosts 標示
 	User         string `json:"user"`
@@ -87,12 +96,12 @@ type Config struct {
 func Load(path string) (*Config, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("讀取設定檔失敗: %w", err)
+		return nil, i18n.Errorf("讀取設定檔失敗: %w", err)
 	}
 	b = bytes.TrimPrefix(b, utf8BOM) // 容忍 Windows 編輯器的 UTF-8 BOM
 	var c Config
 	if err := json.Unmarshal(b, &c); err != nil {
-		return nil, fmt.Errorf("解析設定檔失敗: %w", err)
+		return nil, i18n.Errorf("解析設定檔失敗: %w", err)
 	}
 	c.applyDefaults()
 	if err := c.validate(); err != nil {
@@ -160,6 +169,9 @@ func (s Server) KnownHostsName() string {
 }
 
 func (c *Config) applyDefaults() {
+	if c.Server.OS == "" {
+		c.Server.OS = Mac
+	}
 	if c.Server.Port == 0 {
 		c.Server.Port = 22
 	}
@@ -185,18 +197,23 @@ func (c *Config) applyDefaults() {
 }
 
 func (c *Config) validate() error {
+	switch c.Server.OS {
+	case Mac, Linux, Windows:
+	default:
+		return i18n.Errorf("server.os 只能是 mac、linux 或 windows")
+	}
 	if c.Server.Host == "" {
-		return fmt.Errorf("server.host 未設定")
+		return i18n.Errorf("server.host 未設定")
 	}
 	if c.Server.User == "" {
-		return fmt.Errorf("server.user 未設定")
+		return i18n.Errorf("server.user 未設定")
 	}
 	if len(c.Forwards) == 0 {
-		return fmt.Errorf("forwards 至少需一條")
+		return i18n.Errorf("forwards 至少需一條")
 	}
 	for i, f := range c.Forwards {
 		if f.Remote <= 0 || f.Local <= 0 {
-			return fmt.Errorf("forwards[%d] 埠無效", i)
+			return i18n.Errorf("forwards[%d] 埠無效", i)
 		}
 	}
 	return nil
@@ -227,6 +244,7 @@ func (c *Config) SSHKeygenPath() string {
 func Sample() []byte {
 	c := Config{
 		Server: Server{
+			OS:             Mac,
 			Host:           placeholderHost,
 			Port:           22,
 			User:           placeholderUser,

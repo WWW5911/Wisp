@@ -18,6 +18,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"lrssh/internal/i18n"
 	"math/rand"
 	"os"
 	"os/exec"
@@ -159,7 +160,7 @@ func (s *Supervisor) Run(ctx context.Context) {
 			return
 		}
 		if res.idle {
-			s.log.Printf("閒置關閉（%ds 內無使用），等待排程/手動再起", s.cfg.Idle.WindowSeconds)
+			s.log.Print(i18n.Sprintf("閒置關閉（%ds 內無使用），等待排程/手動再起", s.cfg.Idle.WindowSeconds))
 			s.events.Add(activity.Event{Kind: activity.Idle})
 			s.close(ReasonIdle)
 			return
@@ -175,10 +176,10 @@ func (s *Supervisor) Run(ctx context.Context) {
 		failures := s.Snapshot().Failures + 1
 		if uptime >= stableThreshold && res.stage == StageTunnel {
 			backoff, failures = time.Second, 1
-			s.log.Printf("連線存活 %s 後中斷，退避重置", uptime.Round(time.Second))
+			s.log.Print(i18n.Sprintf("連線存活 %s 後中斷，退避重置", uptime.Round(time.Second)))
 		} else {
-			s.log.Printf("連線於 %s 內中斷 (原因=%s, err=%v)，第 %d 次失敗",
-				uptime.Round(time.Second), res.code, res.err, failures)
+			s.log.Print(i18n.Sprintf("連線於 %s 內中斷 (原因=%s, err=%v)，第 %d 次失敗",
+				uptime.Round(time.Second), res.code, res.err, failures))
 		}
 
 		wait := withJitter(backoff)
@@ -192,12 +193,12 @@ func (s *Supervisor) Run(ctx context.Context) {
 			}
 		})
 		if fatal(res.code) {
-			s.log.Printf("此問題重試也不會好，已停止，等待處理")
+			s.log.Print(i18n.Sprintf("此問題重試也不會好，已停止，等待處理"))
 			s.close(ReasonBlocked)
 			return
 		}
 
-		s.log.Printf("%s 後重連…", wait.Round(time.Millisecond))
+		s.log.Print(i18n.Sprintf("%s 後重連…", wait.Round(time.Millisecond)))
 		select {
 		case <-ctx.Done():
 			s.close(ReasonStopped)
@@ -246,7 +247,7 @@ func (s *Supervisor) runOnce(parent context.Context) result {
 		return result{code: code, detail: err.Error(), err: err}
 	}
 	if err := proc.KillWithParent(cmd.Process); err != nil {
-		s.log.Printf("警告：無法讓 ssh 隨本程式結束: %v", err)
+		s.log.Print(i18n.Sprintf("警告：無法讓 ssh 隨本程式結束: %v", err))
 	}
 
 	a := &attempt{forwards: len(s.cfg.Forwards)}
@@ -302,7 +303,7 @@ func (s *Supervisor) readOutput(r io.Reader, a *attempt) {
 		}
 		if err != nil {
 			if !errors.Is(err, io.EOF) && !errors.Is(err, os.ErrClosed) {
-				s.log.Printf("讀取 ssh 輸出失敗: %v", err)
+				s.log.Print(i18n.Sprintf("讀取 ssh 輸出失敗: %v", err))
 			}
 			return
 		}
@@ -343,7 +344,7 @@ func (s *Supervisor) pollLoop(ctx context.Context, pid int) (idle bool) {
 	}
 	mon, err := stats.NewMonitor(pid, targets)
 	if err != nil {
-		s.log.Printf("stats 初始化失敗，閒置偵測停用: %v", err)
+		s.log.Print(i18n.Sprintf("stats 初始化失敗，閒置偵測停用: %v", err))
 		return false
 	}
 
@@ -366,7 +367,7 @@ func (s *Supervisor) pollLoop(ctx context.Context, pid int) (idle bool) {
 		}
 		n, err := mon.Sessions()
 		if err != nil {
-			s.log.Printf("stats 取樣失敗: %v", err)
+			s.log.Print(i18n.Sprintf("stats 取樣失敗: %v", err))
 			lastActive = time.Now() // 看不到就不能斷定沒人在用
 			continue
 		}

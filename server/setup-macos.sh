@@ -4,6 +4,8 @@
 #       然後在該資料夾執行：  sudo bash setup-macos.sh
 set -euo pipefail
 
+say() { case "${LC_ALL:-${LANG:-}}" in zh*) echo "$1" ;; *) echo "$2" ;; esac; }
+
 PREFIX=/usr/local/bin
 ETC=/usr/local/etc/lrssh
 PLIST=/Library/LaunchDaemons/com.lrssh.wsserver.plist
@@ -18,25 +20,26 @@ BIN=./lrssh
 
 for f in "$BIN" ./domain.cert.pem ./private.key.pem; do
   if [ ! -f "$f" ]; then
-    echo "!! 找不到 $f，請把它放到這個資料夾（$(pwd)）後再執行一次。" >&2
+    say "!! 找不到 $f，請把它放到這個資料夾（$(pwd)）後再執行一次。" \
+        "!! $f is missing. Put it in this folder ($(pwd)) and run this again." >&2
     exit 1
   fi
 done
 
-echo ">> 安裝 binary 到 $PREFIX/lrssh"
+say ">> 安裝程式到 $PREFIX/lrssh" ">> Installing the program to $PREFIX/lrssh"
 mkdir -p "$PREFIX"
 install -m 0755 "$BIN" "$PREFIX/lrssh"
 xattr -d com.apple.quarantine "$PREFIX/lrssh" 2>/dev/null || true
 
-echo ">> 安裝憑證到 $ETC"
+say ">> 安裝憑證到 $ETC" ">> Installing the certificate to $ETC"
 mkdir -p "$ETC"
 install -m 0644 ./domain.cert.pem "$ETC/domain.cert.pem"
 install -m 0600 ./private.key.pem "$ETC/private.key.pem"
 
-echo ">> 開啟 Remote Login (sshd)"
-systemsetup -setremotelogin on || echo "（若失敗，請到 系統設定 > 一般 > 共享 > 遠端登入 手動開啟）"
+say ">> 開啟遠端登入（SSH）" ">> Turning on Remote Login (SSH)"
+systemsetup -setremotelogin on || say "（請到 系統設定 > 一般 > 共享 > 遠端登入 手動開啟）" "(Turn it on by hand: System Settings > General > Sharing > Remote Login)"
 
-echo ">> 安裝 launchd 服務（wsserver, TLS :443 -> 127.0.0.1:22）"
+say ">> 安裝服務（:443 -> 127.0.0.1:22）" ">> Installing the service (:443 -> 127.0.0.1:22)"
 cat > "$PLIST" <<PLISTEOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -61,6 +64,5 @@ PLISTEOF
 
 launchctl unload "$PLIST" 2>/dev/null || true
 launchctl load "$PLIST"
-echo ">> 完成。日誌：/var/log/lrssh-wsserver.log"
-echo ">> 驗證：curl -I https://<你的網域>/   （應回 200 It works.）"
-echo ">> 別忘了把 A 端公鑰那行加入本帳號 ~/.ssh/authorized_keys"
+say ">> 完成。紀錄：/var/log/lrssh-wsserver.log" ">> Done. Log: /var/log/lrssh-wsserver.log"
+say ">> 驗證：curl -I https://<你的網域>/   （應回 200）" ">> To verify: curl -I https://<your domain>/   (should return 200)"

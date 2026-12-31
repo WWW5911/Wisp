@@ -3,7 +3,7 @@
 package singleton
 
 import (
-	"fmt"
+	"lrssh/internal/i18n"
 	"syscall"
 	"unsafe"
 )
@@ -27,7 +27,7 @@ func Acquire(key string) (release func(), acquired bool, err error) {
 	}
 	h, _, callErr := procCreateMutexW.Call(0, 0, uintptr(unsafe.Pointer(p)))
 	if h == 0 {
-		return nil, false, fmt.Errorf("CreateMutex 失敗: %v", callErr)
+		return nil, false, i18n.Errorf("CreateMutex 失敗: %v", callErr)
 	}
 	if en, ok := callErr.(syscall.Errno); ok && en == errAlreadyExists {
 		procCloseHandle.Call(h) // 釋放本次控制代碼；首個實例仍持有其鎖

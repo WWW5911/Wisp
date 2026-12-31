@@ -6,6 +6,7 @@ package gui
 import (
 	"context"
 	_ "embed"
+	"lrssh/internal/i18n"
 	"time"
 
 	"fyne.io/systray"
@@ -27,19 +28,19 @@ func RunTray(ctx context.Context, p Provider, onQuit func(), onOpen func()) {
 		systray.SetTitle("Wisp")
 		systray.SetTooltip("Wisp")
 
-		mState := systray.AddMenuItem("啟動中…", "Mac 現在進不進得來")
+		mState := systray.AddMenuItem(i18n.T("啟動中…"), "")
 		mState.Disable()
 		if onOpen != nil {
 			systray.SetOnTapped(func() { go onOpen() }) // 左鍵直接打開，右鍵才是選單
 		}
 		systray.AddSeparator()
-		mOpen := systray.AddMenuItem("打開 Wisp", "看狀態、改設定")
-		mQuit := systray.AddMenuItem("結束（Mac 將無法連進來）", "關閉線路並結束 Wisp")
+		mOpen := systray.AddMenuItem(i18n.T("打開 Wisp"), "")
+		mQuit := systray.AddMenuItem(i18n.T("結束（線路會關閉）"), "")
 
 		go func() {
 			t := time.NewTicker(2 * time.Second)
 			defer t.Stop()
-			last, alert := "", false
+			last, alert, lang := "", false, i18n.Lang()
 			for {
 				select {
 				case <-ctx.Done():
@@ -53,11 +54,16 @@ func RunTray(ctx context.Context, p Provider, onQuit func(), onOpen func()) {
 					systray.Quit()
 					return
 				case <-t.C:
+					if l := i18n.Lang(); l != lang { // 在介面換了語言
+						lang = l
+						mOpen.SetTitle(i18n.T("打開 Wisp"))
+						mQuit.SetTitle(i18n.T("結束（線路會關閉）"))
+					}
 					h, trouble := headline(p.Health())
 					if h != last {
 						last = h
 						mState.SetTitle(h)
-						systray.SetTooltip("Wisp：" + h)
+						systray.SetTooltip(i18n.T("Wisp：") + h)
 					}
 					if trouble != alert {
 						alert = trouble

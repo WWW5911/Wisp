@@ -7,6 +7,7 @@ package schedule
 import (
 	"context"
 	"log"
+	"lrssh/internal/i18n"
 	"time"
 
 	"github.com/robfig/cron/v3"
@@ -44,7 +45,7 @@ type Opener interface {
 //   - now 為 true：不等第一個排程時間，先開一次（使用者按下「連線」時）。
 func Loop(ctx context.Context, sched Schedule, opener Opener, now bool, logger *log.Logger) {
 	if sched == nil {
-		logger.Printf("未設定排程，直接維持通道")
+		logger.Print(i18n.Sprintf("未設定排程，直接維持通道"))
 		opener.Run(ctx)
 		return
 	}
@@ -57,8 +58,8 @@ func Loop(ctx context.Context, sched Schedule, opener Opener, now bool, logger *
 	for {
 		next := sched.Next(time.Now())
 		wait := time.Until(next)
-		logger.Printf("排程：下次開啟 %s（%s 後）",
-			next.Format("2006-01-02 15:04:05"), wait.Round(time.Second))
+		logger.Print(i18n.Sprintf("排程：下次開啟 %s（%s 後）",
+			next.Format("2006-01-02 15:04:05"), wait.Round(time.Second)))
 
 		timer := time.NewTimer(wait)
 		select {
@@ -68,7 +69,7 @@ func Loop(ctx context.Context, sched Schedule, opener Opener, now bool, logger *
 		case <-timer.C:
 		}
 
-		logger.Printf("排程觸發，開啟通道")
+		logger.Print(i18n.Sprintf("排程觸發，開啟通道"))
 		opener.Run(ctx) // 開著期間不理會後續 cron；idle 關閉後返回
 		if ctx.Err() != nil {
 			return

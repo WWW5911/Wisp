@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -76,5 +77,18 @@ func TestWSSRoundTrip(t *testing.T) {
 	case <-clientDone:
 	case <-time.After(3 * time.Second):
 		t.Fatal("client 未在取消後結束")
+	}
+}
+
+// CI 在真的系統上裝好對方那台之後，用它確認整條路走得到 sshd。
+func TestProbeInstalled(t *testing.T) {
+	url := os.Getenv("WISP_PROBE")
+	if url == "" {
+		t.Skip("只在設定 WISP_PROBE 時執行")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := ProbeWSS(ctx, url, true); err != nil {
+		t.Fatal(err)
 	}
 }

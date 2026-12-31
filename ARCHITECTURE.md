@@ -34,17 +34,18 @@
 │  ├─ manager/           # 供畫面操作的 Start/Stop/Restart 與健康狀態
 │  ├─ sshrunner/         # 組裝 ssh 參數、ProxyCommand、host key、啟停 ssh
 │  ├─ transport/         # WSS client 與 B 端橋接
-│  ├─ stats/             # 從 TCP 連線表判斷 Mac 有沒有連進來
+│  ├─ stats/             # 從 TCP 連線表判斷對方有沒有連進來
 │  ├─ activity/          # 最近動態與 14 天紀錄
 │  ├─ schedule/          # cron 排程與登入自啟
 │  ├─ config/            # 設定讀取、預設值、驗證
 │  ├─ keystore/          # 私鑰 DPAPI 加密、authorized_keys 行
-│  ├─ webui/             # 本機畫面（index.html）與 API
+│  ├─ webui/             # 本機畫面（index.html）、API、各系統要貼的指令（guide.go）
+│  ├─ i18n/              # 繁中與英文，畫面、系統匣、命令列共用一份 en.json
 │  ├─ gui/               # 系統匣
 │  ├─ proc/              # 子行程：不閃視窗、隨主程式結束
 │  ├─ singleton/         # 同一份設定只允許一個實例
 │  └─ logbuf/            # 日誌緩衝
-├─ server/               # B 端部署文件、Caddyfile、setup-macos.sh
+├─ server/               # B 端部署文件、Caddyfile、三種系統的安裝腳本
 └─ scripts/              # 發布建置
 ```
 

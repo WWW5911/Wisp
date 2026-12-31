@@ -11,7 +11,7 @@ package stats
 
 import (
 	"encoding/binary"
-	"fmt"
+	"lrssh/internal/i18n"
 	"net"
 	"syscall"
 	"unsafe"
@@ -109,7 +109,7 @@ func table[T any](family uintptr) ([]T, error) {
 		case r == errInsufficientBuf:
 			continue
 		case r != 0:
-			return nil, fmt.Errorf("GetExtendedTcpTable 失敗: %d", r)
+			return nil, i18n.Errorf("GetExtendedTcpTable 失敗: %d", r)
 		case len(buf) < 4:
 			return nil, nil
 		}
@@ -120,7 +120,7 @@ func table[T any](family uintptr) ([]T, error) {
 		rows := unsafe.Slice((*T)(unsafe.Pointer(&buf[4])), int(n))
 		return append([]T(nil), rows...), nil
 	}
-	return nil, fmt.Errorf("GetExtendedTcpTable：連線表持續變動，讀取失敗")
+	return nil, i18n.Errorf("GetExtendedTcpTable：連線表持續變動，讀取失敗")
 }
 
 // decodeAddr 將網路位元組序的 DWORD 轉為 net.IP。

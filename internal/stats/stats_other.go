@@ -3,6 +3,7 @@
 package stats
 
 import (
+	"lrssh/internal/i18n"
 	"net"
 	"runtime"
 )
@@ -29,5 +30,5 @@ func Snapshot() ([]Conn, error) {
 type notImplementedError struct{ os string }
 
 func (e *notImplementedError) Error() string {
-	return "stats.Snapshot 尚未支援平台: " + e.os
+	return i18n.Sprintf("stats.Snapshot 尚未支援平台: %s", e.os)
 }

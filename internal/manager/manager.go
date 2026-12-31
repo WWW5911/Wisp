@@ -4,6 +4,7 @@ package manager
 import (
 	"context"
 	"log"
+	"lrssh/internal/i18n"
 	"net"
 	"path/filepath"
 	"reflect"
@@ -69,7 +70,7 @@ func (m *Manager) Start(now bool) error {
 	done := make(chan struct{})
 	m.cancel, m.sup, m.sched, m.running, m.done, m.applied = cancel, sup, sched, true, done, cfg
 
-	m.logger.Printf("通道啟動：%s@%s", cfg.Server.User, cfg.Server.Host)
+	m.logger.Print(i18n.Sprintf("通道啟動：%s@%s", cfg.Server.User, cfg.Server.Host))
 	go func() {
 		schedule.Loop(ctx, sched, sup, now, m.logger)
 		m.mu.Lock()
@@ -90,7 +91,7 @@ func (m *Manager) Stop() {
 	cancel, done := m.cancel, m.done
 	m.mu.Unlock()
 
-	m.logger.Printf("通道停止中…")
+	m.logger.Print(i18n.Sprintf("通道停止中…"))
 	cancel()
 	<-done
 }
@@ -153,6 +154,7 @@ func LocalReady(c *config.Config) bool {
 type Health struct {
 	supervisor.Snapshot
 	Configured  bool
+	PeerOS      string // 對方的系統，供顯示稱呼
 	LocalReady  bool
 	IdleMinutes int // 沒人用多久後關閉；0 代表一直保持
 	NextOpen    time.Time
@@ -162,7 +164,7 @@ type Health struct {
 func (m *Manager) Health() Health {
 	h := Health{Snapshot: m.Snapshot(), NextOpen: m.NextOpen()}
 	if c, err := config.Load(m.cfgPath); err == nil && len(c.Server.UneditedFields()) == 0 {
-		h.Configured, h.LocalReady, h.IdleMinutes = true, LocalReady(c), max(c.Idle.WindowSeconds, 0)/60
+		h.Configured, h.PeerOS, h.LocalReady, h.IdleMinutes = true, c.Server.OS, LocalReady(c), max(c.Idle.WindowSeconds, 0)/60
 	}
 	return h
 }

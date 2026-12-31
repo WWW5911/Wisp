@@ -3,11 +3,13 @@ package gui
 import (
 	"testing"
 
+	"lrssh/internal/i18n"
 	"lrssh/internal/manager"
 	"lrssh/internal/supervisor"
 )
 
 func TestHeadline(t *testing.T) {
+	i18n.Use(i18n.ZH)
 	snap := func(st supervisor.State, f int) supervisor.Snapshot {
 		return supervisor.Snapshot{State: st, Failures: f}
 	}

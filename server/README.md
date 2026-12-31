@@ -8,6 +8,8 @@ A 端 ssh --(ProxyCommand: lrssh --wstunnel)--> wss://b/tunnel
    └─ Caddy:443 (TLS) ──/tunnel──> lrssh --wsserver:8022 ──> sshd:22
 ```
 
+這份文件是搭配 Caddy、和現有網站共用 443 的進階做法。沒有網站的話，用發布包裡的 `setup-linux.sh` 就好：把 `domain.cert.pem`、`private.key.pem` 放在同一個資料夾，執行 `sudo bash setup-linux.sh`。
+
 ## 1. 隧道帳號（最小權限）
 
 建立一個只能做 port-forward、不能登入 shell 的帳號 `tunnel`：

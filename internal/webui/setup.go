@@ -6,12 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"lrssh/internal/i18n"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
-	"os/user"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -31,13 +31,16 @@ var (
 	// 這些值會進到 ssh 的命令列與 ProxyCommand，故只收必要字元。
 	validHost = regexp.MustCompile(`^[A-Za-z0-9:]([A-Za-z0-9.:_-]*[A-Za-z0-9])?$`)
 	validUser = regexp.MustCompile(`^[\pL\pN_][\pL\pN._-]*$`)
-	validPath = regexp.MustCompile(`^/[A-Za-z0-9/._~-]*$`)
+	// Windows 的帳號名稱中間可以有空白。
+	validWinUser = regexp.MustCompile(`^[\pL\pN_][\pL\pN._-]*( [\pL\pN_][\pL\pN._-]*)*$`)
+	validPath    = regexp.MustCompile(`^/[A-Za-z0-9/._~-]*$`)
 )
 
 // setupRequest 為精靈第一步與「自訂」欄位。零值代表使用者沒有指定，沿用既有值或預設。
 type setupRequest struct {
+	OS         string // 對方的系統：mac、linux 或 windows；空字串沿用
 	Host, User string
-	Direct     bool // true：直接連 Mac 的 SSH；false：走加密網頁連線（wss）
+	Direct     bool // true：直接連對方的 SSH；false：走加密網頁連線（wss）
 	WSSURL     string
 	Port       int
 	Remote     int
@@ -113,21 +116,24 @@ func (s *Server) applySetup(req setupRequest) (code string, err error) {
 		req.Port = port
 	}
 	if !validHost.MatchString(host) {
-		return "bad_host", errors.New("網址格式不對")
+		return "bad_host", i18n.Errorf("網址格式不對")
 	}
-	if !validUser.MatchString(name) {
-		return "bad_user", errors.New("登入名稱格式不對")
+	if !validUser.MatchString(name) && !(req.OS == config.Windows && validWinUser.MatchString(name)) {
+		return "bad_user", i18n.Errorf("登入名稱格式不對")
 	}
 	custom := strings.TrimSpace(req.WSSURL)
 	if !req.Direct && custom != "" {
 		u, err := url.Parse(custom)
 		if err != nil || u.Scheme != "wss" || u.User != nil || u.RawQuery != "" ||
 			!validHost.MatchString(u.Hostname()) || !validPath.MatchString(u.Path) {
-			return "bad_wss", errors.New("加密網頁網址需為 wss://網域/路徑 的格式")
+			return "bad_wss", i18n.Errorf("加密網頁網址需為 wss://網域/路徑 的格式")
 		}
 	}
 	return "config", s.editConfig(true, func(c *config.Config) error {
 		hostChanged := c.Server.Host != host
+		if req.OS != "" {
+			c.Server.OS = req.OS
+		}
 		c.Server.Host, c.Server.User = host, name
 		switch {
 		case req.Direct:
@@ -168,7 +174,7 @@ func (s *Server) editConfig(create bool, f func(*config.Config) error) error {
 	switch {
 	case err == nil:
 		if err := json.Unmarshal(bytes.TrimPrefix(b, []byte("\ufeff")), &c); err != nil {
-			return fmt.Errorf("設定檔內容已損壞，為免資料遺失先不改它；請到「設定 → 原始設定檔」修正: %w", err)
+			return i18n.Errorf("設定檔內容已損壞，為免資料遺失先不改它；請到「設定 → 原始設定檔」修正: %w", err)
 		}
 	case !create || !errors.Is(err, os.ErrNotExist):
 		return err
@@ -259,7 +265,7 @@ func (s *Server) handleKeep(w http.ResponseWriter, r *http.Request) {
 	}
 	err := s.editConfig(false, func(c *config.Config) error {
 		if k.Mode != "always" && (k.Minutes < 1 || k.Minutes > 24*60) {
-			return errors.New("分鐘數需在 1 到 1440 之間")
+			return i18n.Errorf("分鐘數需在 1 到 1440 之間")
 		}
 		switch k.Mode {
 		case "always":
@@ -269,12 +275,12 @@ func (s *Server) handleKeep(w http.ResponseWriter, r *http.Request) {
 		case "daily":
 			t, err := time.Parse("15:04", k.Time)
 			if err != nil {
-				return errors.New("時間格式需為 HH:MM")
+				return i18n.Errorf("時間格式需為 HH:MM")
 			}
 			c.Idle.WindowSeconds = k.Minutes * 60
 			c.Schedule.OpenCron = fmt.Sprintf("%d %d * * *", t.Minute(), t.Hour())
 		default:
-			return errors.New("未知的模式")
+			return i18n.Errorf("未知的模式")
 		}
 		return nil
 	})
@@ -446,7 +452,7 @@ func (s *Server) handleTrust(w http.ResponseWriter, r *http.Request) {
 	hk := s.pending
 	s.mu.Unlock()
 	if hk == nil || hk.Fingerprint != body.Fingerprint || hk.Name != c.Server.KnownHostsName() {
-		fail(w, "stale", "指紋已過期，請重新取得")
+		fail(w, "stale", i18n.T("指紋已過期，請重新取得"))
 		return
 	}
 	if err := sshrunner.TrustHostKey(c, *hk); err != nil {
@@ -457,67 +463,4 @@ func (s *Server) handleTrust(w http.ResponseWriter, r *http.Request) {
 	s.pending = nil
 	s.mu.Unlock()
 	ok(w)
-}
-
-// handleGuide 依目前設定產生要在兩台電腦上執行的指令。
-func (s *Server) handleGuide(w http.ResponseWriter, r *http.Request) {
-	c, err := config.Load(s.mgr.CfgPath())
-	if err != nil {
-		fail(w, "config", err.Error())
-		return
-	}
-	pub, err := s.ensureKey()
-	if err != nil {
-		s.failKey(w, err)
-		return
-	}
-	name := "Windows帳號"
-	if u, err := user.Current(); err == nil {
-		name = u.Username[strings.LastIndex(u.Username, `\`)+1:]
-	}
-	writeJSON(w, map[string]any{
-		"ok":          true,
-		"macCommand":  macCommand(c.Server.User, pub, c.Server.IdentityDPAPI != ""),
-		"macInstall":  "sudo bash setup-macos.sh",
-		"fingerprint": fingerprintCommand,
-		"windows": "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0\n" +
-			"Set-Service sshd -StartupType Automatic\n" +
-			"Start-Service sshd",
-		"firewall": "Disable-NetFirewallRule -Name OpenSSH-Server-In-TCP",
-		"winUser":  name,
-		"port":     c.Forwards[0].Remote,
-		"sftp":     fmt.Sprintf("sftp -P %d %s@localhost", c.Forwards[0].Remote, shQuote(name)),
-	})
-}
-
-// fingerprintCommand 印出 Mac 自己的指紋。用 ssh-keyscan 連自己而非直接讀檔：
-// 全新的 Mac 在第一次有人連入時才會產生 host key，而且這樣順便驗證「遠端登入」真的開了。
-const fingerprintCommand = "ssh-keyscan -T 15 -t ed25519 localhost 2>/dev/null | ssh-keygen -lf - 2>/dev/null" +
-	" || echo '遠端登入還沒開。請先到系統設定打開它，再貼一次。'"
-
-func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-
-// macCommand 產生可整段貼上的指令：記住這台電腦的鑰匙，並印出 Mac 的指紋。不需要 sudo。
-//   - 包在 if 裡，shell 會先讀完整段才執行；不放註解，因為互動式 zsh 不認得 #。
-//   - 先移除同一把鑰匙的舊行：sshd 只看第一個符合的，舊的寬鬆限制會蓋過新的。
-//   - ours 為 false 代表使用者自備的鑰匙，可能另有用途，只在沒有時加入。
-func macCommand(macUser string, pub []byte, ours bool) string {
-	line := keystore.AuthorizedKeysLine(pub)
-	body := strings.TrimSpace(string(pub))
-	if f := strings.Fields(body); len(f) >= 2 {
-		body = f[1]
-	}
-	var write string
-	if ours {
-		write = "  cp ~/.ssh/authorized_keys ~/.ssh/authorized_keys.bak\n" +
-			"  grep -vF " + shQuote(body) + " ~/.ssh/authorized_keys.bak > ~/.ssh/authorized_keys\n" +
-			"  printf '%s\\n' " + shQuote(line) + " >> ~/.ssh/authorized_keys\n"
-	} else {
-		write = "  grep -qF " + shQuote(body) + " ~/.ssh/authorized_keys || printf '\\n%s\\n' " + shQuote(line) + " >> ~/.ssh/authorized_keys\n"
-	}
-	return "if [ \"$(whoami)\" = " + shQuote(macUser) + " ]; then\n" +
-		"  mkdir -p ~/.ssh && touch ~/.ssh/authorized_keys\n" + write +
-		"  chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys\n" +
-		"  " + fingerprintCommand + "\n" +
-		"else echo " + shQuote("這不是 "+macUser+" 的帳號，請先切換到 "+macUser+" 再貼一次。") + "\nfi"
 }

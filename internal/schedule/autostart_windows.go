@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"lrssh/internal/i18n"
 	"strings"
 
 	"golang.org/x/sys/windows"
@@ -114,7 +115,7 @@ func parseTaskXML(s string) *Entry {
 func installRegistry(exe, cfg, mode string) error {
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKeyPath, registry.SET_VALUE)
 	if err != nil {
-		return fmt.Errorf("開啟 Run 機碼失敗: %w", err)
+		return i18n.Errorf("開啟 Run 機碼失敗: %w", err)
 	}
 	defer k.Close()
 	return k.SetStringValue(runValueName, commandLine(exe, cfg, mode))
@@ -127,7 +128,7 @@ func removeRegistry() error {
 	}
 	defer k.Close()
 	if err := k.DeleteValue(runValueName); err != nil && !errors.Is(err, registry.ErrNotExist) {
-		return fmt.Errorf("刪除 Run 值失敗: %w", err)
+		return i18n.Errorf("刪除 Run 值失敗: %w", err)
 	}
 	return nil
 }
@@ -153,7 +154,7 @@ func installTask(exe, cfg, mode string) error {
 		"/RL", "LIMITED", "/F",
 	).CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("schtasks 建立失敗（可能需系統管理員，可改用 --method registry）: %v: %s",
+		return i18n.Errorf("schtasks 建立失敗（可能需系統管理員，可改用 --method registry）: %v: %s",
 			err, strings.TrimSpace(string(out)))
 	}
 	return nil

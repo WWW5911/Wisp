@@ -4,7 +4,7 @@
 package keystore
 
 import (
-	"fmt"
+	"lrssh/internal/i18n"
 	"syscall"
 	"unsafe"
 )
@@ -56,7 +56,7 @@ func protect(data []byte) ([]byte, error) {
 		uintptr(unsafe.Pointer(&out)),
 	)
 	if r == 0 {
-		return nil, fmt.Errorf("CryptProtectData 失敗: %v", err)
+		return nil, i18n.Errorf("CryptProtectData 失敗: %v", err)
 	}
 	defer procLocalFree.Call(uintptr(unsafe.Pointer(out.pbData)))
 	return out.toBytes(), nil
@@ -75,7 +75,7 @@ func unprotect(data []byte) ([]byte, error) {
 		uintptr(unsafe.Pointer(&out)),
 	)
 	if r == 0 {
-		return nil, fmt.Errorf("CryptUnprotectData 失敗（金鑰可能由其他使用者/機器加密）: %v", err)
+		return nil, i18n.Errorf("CryptUnprotectData 失敗（金鑰可能由其他使用者/機器加密）: %v", err)
 	}
 	defer procLocalFree.Call(uintptr(unsafe.Pointer(out.pbData)))
 	return out.toBytes(), nil

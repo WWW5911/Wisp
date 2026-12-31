@@ -27,7 +27,14 @@ go vet ./...
 go test ./...
 ```
 
-CI 會在 Linux 和 Windows 上跑同樣的檢查，並確認六個平台都能編譯。
+CI 會在 Linux 和 Windows 上跑同樣的檢查，並確認六個平台都能編譯。`peer-install` 會在 Linux、macOS、Windows 上實際執行對方電腦的安裝腳本，再確認從 443 走得到 SSH。
+
+## 改文字與翻譯
+
+原文是程式裡的中文，英譯集中在 [`internal/i18n/en.json`](../internal/i18n/en.json)，以中文原文當鍵。新增或修改任何中文訊息，都要同時改這個檔；漏翻、參數或標籤不一致，`go test ./internal/i18n` 會指出來。
+
+- `{0}`、`{1}` 是參數。`{B}` 會換成對方電腦的稱呼（Mac、Linux 電腦、另一台 Windows），英文要寫成 `your {B}`。
+- 只有某種系統才需要的段落，在 HTML 加上 `data-for="mac linux"`。
 
 ## 從哪裡開始讀
 

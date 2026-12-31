@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"lrssh/internal/i18n"
 	"os"
 	"strings"
 
@@ -55,18 +56,18 @@ func checkKey(s config.Server) error {
 
 // runDoctor 檢查目前設定/金鑰/pin/自啟狀態，並印出下一步。
 func runDoctor(cfgPath string) {
-	fmt.Printf("lrssh 診斷（設定檔：%s）\n\n", cfgPath)
+	fmt.Print(i18n.Sprintf("lrssh 診斷（設定檔：%s）\n\n", cfgPath))
 
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
-		fmt.Printf("%s 設定檔\n    ✗ %v\n\n下一步：%s\n", mark(false), err, loadErrorAdvice(cfgPath, err))
+		fmt.Print(i18n.Sprintf("%s 設定檔\n    ✗ %v\n\n下一步：%s\n", mark(false), err, loadErrorAdvice(cfgPath, err)))
 		return
 	}
-	transport := "直連 " + cfg.Server.Host
+	transport := i18n.T("直連") + " " + cfg.Server.Host
 	if cfg.Server.WSSURL != "" {
 		transport = "WSS " + cfg.Server.WSSURL
 	}
-	fmt.Printf("%s 設定檔（傳輸：%s）\n", mark(true), transport)
+	fmt.Print(i18n.Sprintf("%s 設定檔（傳輸：%s）\n", mark(true), transport))
 
 	st := doctorState{
 		cfgPath:    cfgPath,
@@ -80,37 +81,37 @@ func runDoctor(cfgPath string) {
 	st.autostart = reg.Launches(cfgPath) || task.Launches(cfgPath)
 	st.staleAuto = !st.autostart && (reg != nil || task != nil)
 
-	fmt.Printf("%s 伺服器資訊已填寫（%s@%s）\n", mark(len(st.unedited) == 0), cfg.Server.User, cfg.Server.Host)
-	fmt.Printf("%s 私鑰存在且可用\n", mark(st.keyErr == nil))
+	fmt.Print(i18n.Sprintf("%s 伺服器資訊已填寫（%s@%s）\n", mark(len(st.unedited) == 0), cfg.Server.User, cfg.Server.Host))
+	fmt.Print(i18n.Sprintf("%s 私鑰存在且可用\n", mark(st.keyErr == nil)))
 	if st.keyErr != nil && !errors.Is(st.keyErr, fs.ErrNotExist) {
 		fmt.Printf("    ✗ %v\n", st.keyErr)
 	}
-	fmt.Printf("%s B 的 host key 已記錄（pin）\n", mark(st.pinned))
-	fmt.Printf("%s 登入自啟（registry=%v, task=%v）\n", mark(st.autostart), reg != nil, task != nil)
+	fmt.Print(i18n.Sprintf("%s B 的 host key 已記錄（pin）\n", mark(st.pinned)))
+	fmt.Print(i18n.Sprintf("%s 登入自啟（registry=%v, task=%v）\n", mark(st.autostart), reg != nil, task != nil))
 	if st.staleAuto {
-		fmt.Printf("    ✗ 已註冊的項目指向其他設定檔，或其執行檔已不存在\n")
+		fmt.Print(i18n.Sprintf("    ✗ 已註冊的項目指向其他設定檔，或其執行檔已不存在\n"))
 	}
 
-	fmt.Printf("\n下一步：\n%s", nextSteps(st))
+	fmt.Print(i18n.Sprintf("\n下一步：\n%s", nextSteps(st)))
 }
 
 func loadErrorAdvice(cfgPath string, err error) string {
 	if errors.Is(err, fs.ErrNotExist) {
-		return fmt.Sprintf("執行  lrssh --init -config \"%s\"  後編輯它。", cfgPath)
+		return i18n.Sprintf("執行  lrssh --init -config \"%s\"  後編輯它。", cfgPath)
 	}
-	return fmt.Sprintf("依上述訊息修正 %s 後，再執行一次 --doctor。", cfgPath)
+	return i18n.Sprintf("依上述訊息修正 %s 後，再執行一次 --doctor。", cfgPath)
 }
 
 // nextSteps 依診斷結果回傳下一步建議。
 func nextSteps(st doctorState) string {
 	var b strings.Builder
-	p := func(format string, a ...any) { fmt.Fprintf(&b, format+"\n", a...) }
+	p := func(format string, a ...any) { b.WriteString(i18n.Sprintf(format, a...) + "\n") }
 	cfgArg := fmt.Sprintf(`-config "%s"`, st.cfgPath)
 	dpapi := st.server.IdentityDPAPI
 
 	switch {
 	case len(st.unedited) > 0:
-		p("  1) 編輯 %s，把 %s 改成 B 端的實際值。", st.cfgPath, strings.Join(st.unedited, "、"))
+		p("  1) 編輯 %s，把 %s 改成 B 端的實際值。", st.cfgPath, strings.Join(st.unedited, ", "))
 		p("     （不走 WSS 時，將 server.wss_url 留空。）")
 
 	case errors.Is(st.keyErr, fs.ErrNotExist) && dpapi == "" && st.defaultKey:

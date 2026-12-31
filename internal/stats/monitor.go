@@ -2,6 +2,7 @@ package stats
 
 import (
 	"fmt"
+	"lrssh/internal/i18n"
 	"net"
 )
 
@@ -23,7 +24,7 @@ func NewMonitor(pid int, targets []Target) (*Monitor, error) {
 	for _, t := range targets {
 		ips, err := resolveSet(t.Host)
 		if err != nil {
-			return nil, fmt.Errorf("解析轉發目標 %s 失敗: %w", t.Host, err)
+			return nil, i18n.Errorf("解析轉發目標 %s 失敗: %w", t.Host, err)
 		}
 		for ip := range ips {
 			m.targets[key(ip, uint16(t.Port))] = true

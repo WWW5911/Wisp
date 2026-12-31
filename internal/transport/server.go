@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log"
+	"lrssh/internal/i18n"
 	"net"
 	"net/http"
 	"time"
@@ -32,7 +33,7 @@ func (b *Bridge) logf(format string, a ...any) {
 func (b *Bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{})
 	if err != nil {
-		b.logf("WS 升級失敗: %v", err)
+		b.logf(i18n.T("WS 升級失敗: %v"), err)
 		return
 	}
 	c.SetReadLimit(-1)
@@ -47,12 +48,12 @@ func (b *Bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	d := net.Dialer{Timeout: to}
 	tcp, err := d.DialContext(ctx, "tcp", b.Target)
 	if err != nil {
-		b.logf("後端 %s 連線失敗: %v", b.Target, err)
+		b.logf(i18n.T("後端 %s 連線失敗: %v"), b.Target, err)
 		c.Close(websocket.StatusInternalError, "backend dial failed")
 		return
 	}
 	defer tcp.Close()
-	b.logf("bridge 建立: %s <-> %s", r.RemoteAddr, b.Target)
+	b.logf(i18n.T("bridge 建立: %s <-> %s"), r.RemoteAddr, b.Target)
 
 	errc := make(chan error, 2)
 	go func() { _, e := io.Copy(tcp, conn); errc <- e }() // ws → sshd

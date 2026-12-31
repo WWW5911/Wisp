@@ -1,8 +1,8 @@
 # 命令列與設定檔
 
-一般使用只要雙擊 `Wisp.exe`，見 [README](../README.md#開始使用)。這份文件給想用命令列、除錯，或對方不是 Mac 的人。
+一般使用只要雙擊 `Wisp.exe`，見 [README](../README.md#開始使用)。這份文件給想用命令列、除錯，或要自己寫腳本的人。
 
-文中的 A 是跑 Wisp 的 Windows 電腦，B 是它要連的機器（Mac 或 Linux）。
+文中的 A 是跑 Wisp 的 Windows 電腦，B 是它要連的機器（Mac、Linux 或另一台 Windows）。
 
 ## 兩個執行檔
 
@@ -73,12 +73,17 @@ lrssh --doctor -config lrssh.json
 
 雙擊 `Wisp.exe` 時，會先找程式旁邊的 `lrssh.json`，沒有的話用上次用過的那份。
 
+## 語言
+
+訊息有繁體中文和英文，預設跟隨系統語言。在畫面右上角切換後會記住，命令列也會一起換。只想改這一次，就設環境變數 `WISP_LANG` 為 `zh` 或 `en`。
+
 ## 設定檔
 
 格式是 JSON，不能寫註解。相對路徑以設定檔所在的資料夾為準。
 
 | 欄位 | 型別 | 預設 | 說明 |
 | --- | --- | --- | --- |
+| `server.os` | 字串 | `mac` | B 的系統：`mac`、`linux` 或 `windows`，決定畫面上的步驟和指令 |
 | `server.host` | 字串 | 必填 | B 的網址或 IP |
 | `server.user` | 字串 | 必填 | B 上的登入名稱 |
 | `server.port` | 數字 | `22` | B 的 SSH 埠 |
