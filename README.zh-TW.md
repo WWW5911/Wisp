@@ -98,4 +98,8 @@ go build -ldflags "-s -w -H windowsgui" -o bin\Wisp.exe ./cmd/lrssh
 
 ## 授權
 
-尚未選定授權條款。在加上 `LICENSE` 之前，著作權由作者保留，公開原始碼不代表可以任意使用或散布。
+Copyright (C) 2026 Astria
+
+Wisp 是自由軟體，採用 [GNU 通用公共授權條款](LICENSE)第 3 版，或你選擇的任何更新版本（`GPL-3.0-or-later`）。不提供任何擔保。
+
+你可以使用、修改和分享。散布 Wisp 或修改後的版本時，必須以相同授權提供原始碼。

@@ -100,4 +100,8 @@ Pull requests are welcome. Run the [checks](docs/development.md#檢查) before y
 
 ## License
 
-No license has been chosen yet. Until a `LICENSE` file is added, the author keeps all rights, and publishing the source does not grant permission to use or redistribute it.
+Copyright (C) 2026 Astria
+
+Wisp is free software, licensed under the [GNU General Public License](LICENSE), version 3 or, at your option, any later version (`GPL-3.0-or-later`). It comes with no warranty.
+
+You may use, change and share it. If you distribute Wisp or a modified version, you must provide the source code under the same license.

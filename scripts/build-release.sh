@@ -33,6 +33,17 @@ build() { # goos goarch outfile extra-ldflags
     go build -trimpath -ldflags "$LDFLAGS ${4:-}" -o "$3" ./cmd/lrssh
 }
 
+licenses() { # goos；列出編進執行檔的套件與它們的授權全文
+  echo "Wisp includes the following third-party software."
+  printf '\n==== Go standard library\n\n'
+  cat "$(go env GOROOT)/LICENSE"
+  GOOS="$1" go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}|{{.Dir}}{{end}}{{end}}' ./cmd/lrssh |
+    sort -u | while IFS='|' read -r name dir; do
+      printf '\n==== %s\n\n' "$name"
+      cat "$dir"/LICENSE*
+    done
+}
+
 for t in "${targets[@]}"; do
   read -r goos goarch <<<"$t"
   stage="$(mktemp -d)"
@@ -44,7 +55,8 @@ for t in "${targets[@]}"; do
   else
     build "$goos" "$goarch" "$stage/lrssh"
   fi
-  cp README.md README.zh-TW.md "$stage/"
+  cp README.md README.zh-TW.md LICENSE "$stage/"
+  licenses "$goos" > "$stage/THIRD_PARTY_LICENSES.txt"
   case "$goos" in # 對方那台要用的安裝腳本
     darwin)  cp server/setup-macos.sh "$stage/" ;;
     linux)   cp server/setup-linux.sh "$stage/" ;;
