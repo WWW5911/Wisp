@@ -51,8 +51,8 @@ func main() {
 		cfgPath  = flag.String("config", "lrssh.json", "設定檔路徑")
 		showVer  = flag.Bool("version", false, "印出版本後結束")
 		daemon   = flag.Bool("daemon", false, "A 端：啟動守護行程（無頭）")
-		tray     = flag.Bool("tray", false, "A 端：啟動系統匣（設定完成後不主動開視窗，供登入自啟）")
-		guiMode  = flag.Bool("gui", false, "A 端：啟動系統匣並打開管理主控台")
+		tray     = flag.Bool("tray", false, "A 端：啟動後先縮在系統匣（登入自啟用；還沒設定完仍會打開畫面）")
+		guiMode  = flag.Bool("gui", false, "A 端：啟動並打開畫面，可縮到系統匣")
 		doInit   = flag.Bool("init", false, "產生範例設定檔後結束")
 		keygen   = flag.Bool("keygen", false, "產生 ed25519 金鑰（DPAPI 加密存放）並印出 B 端 authorized_keys 行")
 		pinHost  = flag.Bool("pin-host", false, "首次連線以 accept-new 記錄 B 的 host key 並印出指紋")
@@ -107,9 +107,9 @@ func main() {
 	case *tray, *guiMode:
 		runTray(*cfgPath, !*guiMode, logger, logs) // --tray 供登入自啟：不主動彈出視窗
 	case doubleClicked():
-		// 從檔案總管雙擊：直接打開管理主控台，設定檔放在程式旁邊。
+		// 從檔案總管雙擊：直接打開畫面。
 		if exe, err := os.Executable(); err == nil {
-			*cfgPath = filepath.Join(filepath.Dir(exe), "lrssh.json")
+			*cfgPath = defaultConfig(filepath.Dir(exe), stateDir())
 		}
 		runTray(*cfgPath, false, logger, logs)
 	default:
@@ -125,7 +125,7 @@ func runGuide() {
   lrssh --keygen          產生金鑰（DPAPI 加密）並印出 B 端 authorized_keys 行
   lrssh --pin-host        首次記錄 B 的 host key 指紋
   lrssh --daemon          啟動無頭守護
-  Wisp --gui              啟動系統匣並打開畫面（含守護）
+  Wisp --gui              啟動並打開畫面，可縮到系統匣
   lrssh --install --tray  登入自啟
   lrssh --status          查詢自啟狀態
   lrssh --doctor          ★ 診斷目前狀態並告訴你下一步該做什麼
@@ -282,6 +282,11 @@ func runTray(path string, quiet bool, logger *log.Logger, logs *logbuf.Buffer) {
 		defer rel()
 	}
 
+	_ = os.MkdirAll(stateDir(), 0o700)
+	if err := os.WriteFile(filepath.Join(stateDir(), lastConfigFile), []byte(path), 0o600); err != nil {
+		logger.Printf("警告：無法記住設定檔位置: %v", err)
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -311,7 +316,6 @@ func runTray(path string, quiet bool, logger *log.Logger, logs *logbuf.Buffer) {
 	}
 	if url != "" {
 		// 供第二次開啟時找回這個視窗；檔案只有目前使用者能讀。
-		_ = os.MkdirAll(filepath.Dir(urlFile), 0o700)
 		if err := os.WriteFile(urlFile, []byte(url), 0o600); err == nil {
 			defer os.Remove(urlFile)
 		}
@@ -326,14 +330,38 @@ func runTray(path string, quiet bool, logger *log.Logger, logs *logbuf.Buffer) {
 	logger.Printf("tray 已退出")
 }
 
-// consoleFile 為存放管理主控台網址的檔案，依設定檔區分。
-func consoleFile(cfgPath string) string {
+// stateDir 為存放本機狀態（視窗網址、上次的設定檔位置）的資料夾。
+func stateDir() string {
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		dir = os.TempDir()
 	}
+	return filepath.Join(dir, "Wisp")
+}
+
+const lastConfigFile = "last-config"
+
+// defaultConfig 決定雙擊時用哪份設定：程式旁邊的優先，其次是上次用過的；
+// 都沒有就在程式旁邊建立新的。
+func defaultConfig(exeDir, state string) string {
+	beside := filepath.Join(exeDir, "lrssh.json")
+	if _, err := os.Stat(beside); err == nil {
+		return beside
+	}
+	if b, err := os.ReadFile(filepath.Join(state, lastConfigFile)); err == nil {
+		if last := string(b); filepath.IsAbs(last) {
+			if _, err := os.Stat(last); err == nil {
+				return last
+			}
+		}
+	}
+	return beside
+}
+
+// consoleFile 為存放管理主控台網址的檔案，依設定檔區分。
+func consoleFile(cfgPath string) string {
 	sum := sha256.Sum256([]byte(strings.ToLower(cfgPath)))
-	return filepath.Join(dir, "Wisp", hex.EncodeToString(sum[:8])+".url")
+	return filepath.Join(stateDir(), hex.EncodeToString(sum[:8])+".url")
 }
 
 // openConsole 以瀏覽器開啟管理主控台；優先用 Edge/Chrome 的 app 視窗模式。

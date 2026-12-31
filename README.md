@@ -14,7 +14,7 @@
 1. 解壓縮後，在 Windows 雙擊 **`Wisp.exe`**。瀏覽器會打開設定畫面，右下角出現圖示。
 2. 照畫面上的六步做：填 Mac 位址 → 準備這台電腦 → 準備 Mac → 設定路由器 → 核對指紋並接通 → 試拿一個檔案。
    每一步都會說明要在哪一台做、為什麼要做，並實際檢查結果。
-3. 之後可以關掉網頁，線路會在背景保持。點右下角的圖示就能重新打開畫面；圖示出現紅點，代表需要處理。
+3. 之後按「縮到右下角」或直接關掉視窗，線路會在背景保持。點右下角的圖示就能重新打開；圖示出現紅點，代表需要處理。
 
 畫面只在本機開啟（`127.0.0.1`，附一次性權杖），不需要網路，也不會送出任何資料。
 Wisp 只負責線路，**不知道備份是否成功**；請看備份軟體自己的紀錄。
@@ -60,8 +60,8 @@ git tag v1.0.0 && git push origin v1.0.0
 | `lrssh --keygen [-config p]` | 產生 ed25519 金鑰（私鑰 DPAPI 加密）＋印出 B 端 authorized_keys 行 |
 | `lrssh --pin-host [-config p]` | 首次記錄 B 的 host key（accept-new）並印出指紋供帶外核對 |
 | `lrssh --daemon [-config p]` | 啟動無頭守護（WSS 偽裝 + 重連 + 閒置關閉 + 排程） |
-| `Wisp --gui [-config p]` | 啟動系統匣並打開畫面（含守護）|
-| `Wisp --tray [-config p]` | 同上，但設定完成後不主動打開畫面（登入自啟用）|
+| `Wisp --gui [-config p]` | 啟動並打開畫面，可縮到系統匣（等同雙擊）|
+| `Wisp --tray [-config p]` | 啟動後先縮在系統匣（登入自啟用）|
 | `lrssh --install [--tray] [--method registry\|task]` | 註冊登入自啟 |
 | `lrssh --uninstall` | 移除登入自啟（registry 與 task 皆清） |
 | `lrssh --status` | 查詢自啟狀態 |

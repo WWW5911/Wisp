@@ -63,6 +63,9 @@ nav{margin-left:auto;display:flex;gap:4px}
 nav button{font:inherit;font-size:15px;background:none;border:0;color:var(--mut);padding:8px 14px;border-radius:999px;cursor:pointer}
 nav button:hover{color:var(--ink);background:var(--card)}
 nav button[aria-current=page]{color:var(--ink);background:var(--card);font-weight:700}
+.tuck{font:15px var(--ui);display:flex;align-items:center;gap:7px;padding:7px 13px 7px 10px;border-radius:999px;border:1px solid var(--edge);background:none;color:var(--ink);cursor:pointer;white-space:nowrap}
+.tuck:hover{background:var(--card)}
+.tuck svg{width:18px;height:18px}
 main{max-width:1080px;margin:0 auto;padding:4px 24px 64px}
 
 /* 按鈕與表單 */
@@ -223,6 +226,8 @@ details[open]>summary{margin-bottom:8px}
 .where.net{background:light-dark(#E2E8F4,#232C3D)}
 .where svg{width:18px;height:18px}
 .why{color:var(--mut);max-width:44em}
+.pick{border:0;padding:0;margin:0;min-width:0}.pick legend{font-weight:700;font-size:15px;padding:0;margin-bottom:8px}
+.bad{color:var(--err)}
 .todo{margin:0;padding:0;list-style:none;counter-reset:t;display:grid;gap:18px}
 .todo>li{counter-increment:t;display:grid;grid-template-columns:26px minmax(0,1fr);gap:6px 10px}
 .todo>li::before{content:counter(t);font:700 15px/1.7 var(--disp);color:var(--acc)}
@@ -357,7 +362,8 @@ main{view-transition-name:main}
 }
 @media (max-width:640px){
   header,main{padding-left:16px;padding-right:16px}
-  header{gap:8px}nav button{padding:8px 10px}
+  header{gap:6px}nav{gap:0}nav button{padding:8px 9px}
+  .tuck{padding:8px}.tuck span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   h1{font-size:25px}
   .stages{grid-template-columns:1fr 1fr}
   .gate text{font-size:26px}
@@ -403,11 +409,13 @@ main{view-transition-name:main}
     <button data-view="settings">設定</button>
     <button data-view="help">說明</button>
   </nav>
+  <button class="tuck" id="b-tuck" title="線路會繼續保持，點右下角的圖示可以再打開"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M7.5 10 12 14.5 16.5 10M4 19.5h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>縮到右下角</span></button>
 </header>
 <div class="sr" id="live" aria-live="polite"></div>
 
 <main>
 <div class="note err" id="oops" role="alert" hidden></div>
+<div class="note wait" id="tucked" role="status" hidden>這個視窗沒辦法自己關閉，請直接關掉它。Wisp 會留在右下角繼續執行。</div>
 <section id="v-off" class="dash" hidden><div class="now" role="alert"><div><h1>這個視窗和 Wisp 斷開了</h1><p>Wisp 可能已經關閉，那樣 Mac 就進不來。請關掉這個視窗，再打開 Wisp 看目前的狀態。</p></div></div><div data-scene></div></section>
 
 <!-- 1. 第一次打開 -->
@@ -493,19 +501,38 @@ main{view-transition-name:main}
   </article>
 
   <article class="step" data-step="3">
-    <span class="where mac"><svg aria-hidden="true"><use href="#i-mac"/></svg>到 Mac 前面做</span>
+    <span class="where mac by-hand"><svg aria-hidden="true"><use href="#i-mac"/></svg>到 Mac 前面做</span>
+    <span class="where by-ssh" hidden><svg aria-hidden="true"><use href="#i-pc"/></svg>在這台電腦做，用 SSH 操作 Mac</span>
     <div class="stack"><h2 tabindex="-1">讓 Mac 認得這台電腦</h2><p class="why">Wisp 幫這台電腦做了一把專用鑰匙。把它登記到 Mac 之後，不用存密碼就能接線路。這把鑰匙只能接線路，不能在 Mac 上執行任何東西。</p></div>
-    <ol class="todo">
+    <fieldset class="pick"><legend>你要怎麼設定 Mac？</legend><div class="two">
+      <label class="opt"><input type="radio" name="via" value="hand" checked><b>我在 Mac 前面</b><span>用滑鼠打開設定，再貼一段文字。</span></label>
+      <label class="opt"><input type="radio" name="via" value="ssh"><b>我用 SSH 登入 Mac</b><span>全部在這台電腦上打指令。Mac 的「遠端登入」要已經打開。</span></label>
+    </div></fieldset>
+    <ol class="todo by-hand">
       <li><p>在 Mac 打開「系統設定 → 一般 → 共享」，開啟<b>「遠端登入」</b>，並確認 <b class="v-user"></b> 在允許的使用者裡。</p></li>
       <li><p>把這段文字傳到 Mac，用通訊軟體或備忘錄都可以。裡面沒有密碼，被看到也沒關係。</p><div class="code"><pre id="c-mac"></pre><button class="btn sm" data-copy="c-mac" aria-label="複製授權指令">複製</button></div><p class="small mut">它做兩件事：登記這台電腦的鑰匙，然後顯示 Mac 的指紋。只會修改 SSH 的授權檔，並先留一份 .bak。</p></li>
       <li><p>在 Mac 打開「終端機」，貼上並按 Enter。</p></li>
       <li><p>最後會出現一行 <code>256 SHA256:</code> 開頭的字。用同樣的方式傳回這台電腦，第 5 步要用。</p></li>
       <li class="only-wss"><p>從你下載 Wisp 的地方，下載檔名有 darwin 的版本（M 系列晶片選 arm64，Intel 選 amd64）並解壓。把 <code>domain.cert.pem</code> 和 <code>private.key.pem</code> 放進同一個資料夾（檔名不同的話先改成這樣），在那裡打開終端機執行。它會問 Mac 的密碼，<b>輸入時不會顯示任何字</b>。</p><div class="code"><pre id="c-inst"></pre><button class="btn sm" data-copy="c-inst" aria-label="複製安裝指令">複製</button></div></li>
     </ol>
+    <ol class="todo by-ssh" hidden>
+      <li><p>確認你平常怎麼用 SSH 登入這台 Mac。和 Mac 在同一個網路時，填它的內部 IP。</p>
+        <div class="two"><div class="f"><label for="f-at">登入位址</label><input type="text" id="f-at" autocomplete="off" spellcheck="false" aria-describedby="e-at"></div><div class="f"><label for="f-atport">SSH 埠</label><input type="number" id="f-atport" min="1" max="65535"></div></div>
+        <p class="small bad" id="e-at" role="status"></p></li>
+      <li><p>在這台電腦打開 PowerShell，貼上這行登入。</p><div class="code"><pre id="c-ssh"></pre><button class="btn sm" data-copy="c-ssh" aria-label="複製登入指令">複製</button></div></li>
+      <li><p>登入後，貼上這段並按 Enter。它會登記這台電腦的鑰匙，再顯示 Mac 的指紋；原本的授權檔會留一份 .bak。</p><div class="code"><pre id="c-mac2"></pre><button class="btn sm" data-copy="c-mac2" aria-label="複製授權指令">複製</button></div></li>
+      <li><p>複製最後那行 <code>256 SHA256:</code> 開頭的字，第 5 步要用。然後輸入 <code>exit</code> 離開 Mac。</p>
+        <p class="note wait">登入時如果問你 <code>Are you sure you want to continue connecting</code>，表示這台電腦還沒確認過對方是誰，這行指紋也就不能當證明。請和 Mac 在同一個網路裡做，或請 Mac 旁邊的人唸指紋給你核對。</p></li>
+      <li class="only-direct"><p>Mac 這邊完成了。直接用 SSH 連線，不必在 Mac 上安裝任何東西。</p></li>
+      <li class="only-wss"><p>看 Mac 是哪種晶片：<code>arm64</code> 是 M 系列，<code>x86_64</code> 是 Intel。</p><div class="code"><pre id="c-arch"></pre><button class="btn sm" data-copy="c-arch" aria-label="複製查晶片指令">複製</button></div></li>
+      <li class="only-wss"><p>從你下載 Wisp 的地方，下載檔名有 darwin 的版本（M 系列選 arm64，Intel 選 amd64）並解壓。把 <code>domain.cert.pem</code> 和 <code>private.key.pem</code> 放進同一個資料夾（檔名不同的話先改成這樣）。</p></li>
+      <li class="only-wss"><p>在那個資料夾裡打開 PowerShell，貼上這行。它會把檔案傳過去並安裝，過程會問幾次 Mac 的密碼，<b>輸入時不會顯示任何字</b>。你的帳號要是 Mac 的管理員。</p><div class="code"><pre id="c-push"></pre><button class="btn sm" data-copy="c-push" aria-label="複製傳送並安裝指令">複製</button></div></li>
+    </ol>
     <details><summary>卡住了？</summary><dl class="qa">
       <dt>顯示「遠端登入還沒開」</dt><dd>回到第 1 點。開啟後再貼一次同一段就好，重複貼不會有問題。</dd>
       <dt>顯示「這不是某某的帳號」</dt><dd>要用第 1 步填的那個帳號登入 Mac。填錯的話，回第 1 步改。</dd>
-      <dt>Mac 會睡著嗎？</dt><dd>會。在「系統設定」的「能源」或「電池」關閉自動睡眠，否則睡著時線路會斷。</dd>
+      <dt>Mac 會睡著嗎？</dt><dd>會。在「系統設定」的「能源」或「電池」關閉自動睡眠，否則睡著時線路會斷。用 SSH 的話，登入後執行 <code>sudo pmset -c sleep 0</code>，插著電源時就不會睡。</dd>
+      <dt>SSH 登入不了 Mac</dt><dd>「遠端登入」還沒打開，或你用的位址連不到。第一次打開「遠端登入」要有人在 Mac 前面操作。</dd>
     </dl></details>
     <div class="foot"><button class="btn sec" data-go="2">上一步</button><button class="btn" data-go="4">在 Mac 做好了，下一步</button></div>
   </article>
@@ -645,6 +672,7 @@ main{view-transition-name:main}
     <div><dt>接通時間</dt><dd style="font:400 15px/1.6 var(--ui)">一直接通，或只在每天固定的時間。<br><span class="mut">備份開始時，線路必須已經接通。</span></dd></div>
     <div><dt>加密網頁</dt><dd style="font:400 15px/1.6 var(--ui)">改走 443 埠，外層和一般 https 網頁相同。<br><span class="mut">有些網路只放行網頁流量。需要網域憑證。</span></dd></div>
   </dl><div class="acts"><button class="btn sec sm" data-view="settings">去設定</button></div></div>
+  <div class="card"><h2>人不在 Mac 旁邊，只有 SSH</h2><p>只要 Mac 的「遠端登入」已經打開，Mac 那邊就能全部用指令設定：登入、貼上一段文字、抄回指紋。走加密網頁的話，再多傳檔和安裝。路由器的規則仍要在路由器上設。</p><div class="acts"><button class="btn sec sm" data-do="viassh">看 SSH 設定步驟</button></div></div>
   <div class="card faq"><h2>可能會出問題的地方</h2>
     <h3>連不上</h3>
     <details class="ask1"><summary>突然連不到 Mac</summary><div><p>最常見的是 Mac 睡著了，或 Mac 那邊的外部 IP 換了。在 Mac 上搜尋「我的 IP」，和現在填的比對。同一台 Mac 的話，改完只要重新核對指紋，鑰匙不用重新登記。</p><div class="acts"><button class="btn sec sm" data-wiz="1">更改網址</button></div></div></details>
@@ -659,7 +687,7 @@ main{view-transition-name:main}
     <details class="ask1"><summary>Wisp 知道備份有沒有成功嗎？</summary><div><p>不知道。它只看得到 Mac 有沒有連進來，檔案是否完整要看備份軟體的紀錄。</p></div></details>
     <h3>安全和移除</h3>
     <details class="ask1"><summary>Mac 連進來之後，能做什麼？</summary><div><p>它用你的 Windows 帳號登入，所以能讀取、修改和刪除這個帳號的檔案。請只在你信任的 Mac 上使用，並保管好 Windows 密碼。</p></div></details>
-    <details class="ask1"><summary>關掉這個網頁會怎樣？</summary><div><p>不影響。Wisp 在工作列右下角繼續執行；看不到圖示時按一下 ^。點圖示就能再打開這裡，圖示有紅點代表需要處理。</p></div></details>
+    <details class="ask1"><summary>關掉或縮小視窗會怎樣？</summary><div><p>不影響線路。Wisp 在工作列右下角繼續執行；看不到圖示時按一下 ^。點圖示就能再打開這裡，圖示有紅點代表需要處理。</p></div></details>
     <details class="ask1"><summary>不想用了，怎麼移除？</summary><div><p>依序做這幾件：<br>1. 在設定關閉自動接通，再從右下角的圖示結束 Wisp。<br>2. 在 Mac 用文字編輯器打開 <code>~/.ssh/authorized_keys</code>，刪掉 <code>restrict,port-forwarding</code> 開頭的那一行。<br>3. 移除路由器的規則。沒有別的用途的話，也關掉 Mac 的「遠端登入」。<br>4. 裝過加密網頁連線的話，在 Mac 執行 <code>sudo launchctl unload -w /Library/LaunchDaemons/com.lrssh.wsserver.plist</code>。<br>5. 不再需要的話，到 Windows 的「設定 → 系統 → 選用功能」移除 OpenSSH 伺服器。</p></div></details>
   </div>
   <div class="card"><h2>想找人幫忙</h2><p>把診斷報告貼給對方。裡面有 Mac 的網址、登入名稱和最近的執行紀錄，沒有密碼或鑰匙。</p><div class="acts"><button class="btn sec" id="b-report">複製診斷報告</button></div></div>
@@ -792,8 +820,8 @@ function situation(){
   if(s.state==='CONNECTED'){
     if(!s.checks.local) return {t:'線路通了，但 Mac 拿不到檔案',sub:'這台電腦的檔案存取服務沒有回應。',act:{label:'重新打開服務',run:()=>openWiz(2)},act2:pause};
     if(s.sessions>0) return {t:'Mac 正連著這台電腦',sub:'現在暫停會中斷它。',act2:pause};
-    const k=s.config.keep; if(k.minutes>0) return {t:'已接通，Mac 現在進得來',sub:'沒人用 '+k.minutes+' 分鐘後會自動關閉'+(k.time?'，每天 '+k.time+' 再接通':'')+'。可以關掉這個網頁，Wisp 會在右下角繼續執行。',act2:pause};
-    return {t:'已接通，Mac 隨時進得來',sub:'可以關掉這個網頁，Wisp 會在右下角繼續執行。電腦睡著，或重開機後還沒登入時，Mac 會進不來。',act2:pause};
+    const k=s.config.keep; if(k.minutes>0) return {t:'已接通，Mac 現在進得來',sub:'沒人用 '+k.minutes+' 分鐘後會自動關閉'+(k.time?'，每天 '+k.time+' 再接通':'')+'。可以縮到右下角，不影響線路。',act2:pause};
+    return {t:'已接通，Mac 隨時進得來',sub:'可以縮到右下角，線路會繼續保持。電腦睡著，或重開機後還沒登入時，Mac 會進不來。',act2:pause};
   }
   if(retrying()) return bad('Mac 現在進不來。',{tail:'正在再試一次…',act2:{label:'重試中…',run:()=>{}},act3:pause});
   if(s.state==='OPENING') return {t:'正在連到你的 Mac…',sub:['正在找 Mac','找到了，正在確認彼此身分','身分沒問題，正在接線路','接通了'][s.stage],act2:pause};
@@ -852,12 +880,13 @@ function paintWiz(){
     const later=i===2&&!d[2]&&(seen>3||c.mac?.ok), [n,,w]=b.children;
     b.className=d[i]?'done':later?'said':''; b.disabled=i>0&&!st.configured;
     if(i+1===step) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current');
-    text(n,d[i]?'✓':String(i+1)); text(w,d[i]?(i?'已確認':'已填寫'):later?'接通時才能確認':STEPS[i][1]);
+    text(n,d[i]?'✓':String(i+1)); text(w,d[i]?(i?'已確認':'已填寫'):later?'接通時才能確認':i===2&&via==='ssh'?'用 SSH 做':STEPS[i][1]);
   });
   if(told.local===false&&c.local&&step===2) say('檔案存取服務已經打開，可以到下一步');
   if(told.on!==undefined&&told.on!==on&&step>=5) say(on?'線路接通了':'線路沒有接通');
   told={local:!!c.local,on};
   $$('.step').forEach(a=>show(a,+a.dataset.step===step)); show($('#b-back'),settled);
+  paintVia();
   $$('.only-wss').forEach(e=>show(e,!direct())); $$('.only-direct').forEach(e=>show(e,direct()));
   $$('.v-user').forEach(e=>text(e,st.config?.user||'')); $$('.v-port').forEach(e=>text(e,String(port()))); $$('.v-inport').forEach(e=>text(e,direct()?'22':'443')); $$('.v-rule').forEach(e=>text(e,port()+' → Mac'));
   show($('#local-ok'),!!c.local); show($('#local-todo'),!c.local); gate('2',c.local);
@@ -888,6 +917,25 @@ function go(n){
   if(n===5) loadIdentity();
 }
 let from='home';
+/* 怎麼設定 Mac：在它前面，或全程用 SSH */
+let via=/wisp_via=ssh/.test(document.cookie)?'ssh':'hand', atEdited=false;
+function setVia(v){ via=v; document.cookie='wisp_via='+v+';max-age=2592000;samesite=strict'; paintWiz(); }
+function paintVia(){
+  $$('[name=via]').forEach(r=>r.checked=r.value===via);
+  $$('.by-ssh').forEach(e=>show(e,via==='ssh')); $$('.by-hand').forEach(e=>show(e,via!=='ssh'));
+  const c=st.config; if(!c) return;
+  if(!atEdited){ $('#f-at').value=c.user+'@'+c.host; $('#f-atport').value=direct()?c.port:22; }
+  // 會變成要貼上執行的指令，所以只接受單純的「帳號@位址」
+  const at=$('#f-at').value.trim(), p=+$('#f-atport').value, name=at.split('@')[0];
+  const bad=!/^\w[\w.-]*@[A-Za-z0-9][\w.-]*$/.test(at)?'格式是「登入名稱@位址」，例如 '+c.user+'@192.168.1.20。':!(Number.isInteger(p)&&p>0&&p<65536)?'埠要是 1 到 65535 的數字。':name!==c.user?'要用第 1 步填的 '+c.user+' 登入，鑰匙才會登記到對的帳號。':'';
+  text($('#e-at'),bad); $('#f-at').setAttribute('aria-invalid',!!bad);
+  const s='ssh -p '+p+' '+at, w=bad?'先填好上面的登入位址':'';
+  text($('#c-ssh'),w||s); text($('#c-arch'),w||s+' uname -m');
+  text($('#c-push'),w||s+' "mkdir -m 700 -p wisp-setup"; if ($?) { scp -P '+p+' lrssh setup-macos.sh domain.cert.pem private.key.pem '+at+':wisp-setup/ }; if ($?) { ssh -t -p '+p+' '+at+' "cd wisp-setup && sudo bash setup-macos.sh && rm private.key.pem" }');
+  for(const id of ['c-ssh','c-arch','c-push']) $('[data-copy='+id+']').disabled=!!bad;
+}
+$$('[name=via]').forEach(r=>r.onchange=()=>setVia(r.value));
+for(const id of ['#f-at','#f-atport']) $(id).oninput=()=>{ atEdited=true; paintVia(); };
 function openWiz(n,open){ from=view; go(n); if(open) $(open).open=true; }
 
 const isPrivate=h=>/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|fe80:|f[cd]..:)/i.test(h)||/\.(local|lan|home)$/i.test(h);
@@ -1011,7 +1059,7 @@ let guide=null;
 async function loadGuide(){
   if(guide||!st.configured) return; let g; try{ g=await api('/api/guide'); }catch(e){ return trouble(e); }
   if(!g.ok) return oops(fix(g.code)[0]+'。'+(g.error||'')); guide=g;
-  for(const [id,v] of Object.entries({win:g.windows,fw:g.firewall,mac:g.macCommand,inst:g.macInstall,fp:g.fingerprint,sftp:g.sftp})) $('#c-'+id).textContent=v;
+  for(const [id,v] of Object.entries({win:g.windows,fw:g.firewall,mac:g.macCommand,mac2:g.macCommand,inst:g.macInstall,fp:g.fingerprint,sftp:g.sftp})) $('#c-'+id).textContent=v;
   paint();
 }
 const DO={
@@ -1020,6 +1068,7 @@ const DO={
   port:()=>openWiz(1,'#custom'),
   settings:()=>motion(()=>{ setView('settings'); $('#adv').open=true; }),
   copymac:async b=>{ await loadGuide(); if(guide) await copy(guide.macCommand,b,'已複製，到 Mac 的終端機貼上'); },
+  viassh:()=>{ if(!st.configured){ setVia('ssh'); return openWiz(1); } setVia('ssh'); openWiz(3); },
   rekey:b=>busy(b,async()=>{ if((await act('/api/key')).ok){ guide=null; await tick(); openWiz(3); } }),
 };
 document.addEventListener('click',e=>{
@@ -1034,6 +1083,8 @@ document.addEventListener('click',e=>{
   else if('auto' in d) busy(b,async()=>{ await act('/api/autostart?action='+(st.autostart.on?'off':'on')); await tick(); });
 });
 $('#d-act').onclick=e=>busy(e.currentTarget,async()=>acts.a.run()); $('#d-act2').onclick=e=>busy(e.currentTarget,async()=>acts.b.run()); $('#d-act3').onclick=e=>busy(e.currentTarget,async()=>acts.c.run());
+/* 關掉視窗就等於縮到系統匣；從一般瀏覽器分頁打開時，瀏覽器可能不准網頁關閉自己 */
+$('#b-tuck').onclick=()=>{ window.close(); setTimeout(()=>show($('#tucked'),true),400); };
 $('#go-start').onclick=()=>go(1);
 $('#b-back').onclick=()=>motion(()=>setView('home','dash'));
 $('#b-hello').onclick=()=>motion(()=>setView('home',settled?'dash':'hello'));
@@ -1072,7 +1123,7 @@ function paint(){
   $$('[role=switch]').forEach(b=>b.setAttribute('aria-checked',!!st.autostart.on));
 }
 /* 程式關了就不留任何看似正常的畫面 */
-function off(gone){ if($('#v-off').hidden!==gone) return; show($('#v-off'),gone); for(const c of ['header nav','#oops']) if(gone) show($(c),false); if(gone) for(const k of ['hello','wiz','dash','settings','help']) show($('#v-'+k),false); else { show($('nav'),true); setView(view); } }
+function off(gone){ if($('#v-off').hidden!==gone) return; show($('#v-off'),gone); for(const c of ['header nav','#b-tuck','#oops']) if(gone) show($(c),false); if(gone) for(const k of ['hello','wiz','dash','settings','help']) show($('#v-'+k),false); else { show($('nav'),true); show($('#b-tuck'),true); setView(view); } }
 async function tick(){
   try{ st=await api('/api/status'); }catch(e){ if(e instanceof Gone) off(true); else if(++stale>=2) oops('狀態無法更新，畫面可能是舊的。'+e.message); return; }
   if(stale>=2) oops(''); stale=0; skew=st.now-Date.now(); off(false);

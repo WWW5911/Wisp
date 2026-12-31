@@ -35,6 +35,27 @@ chmod 600 ~/.ssh/authorized_keys
 ```
 `restrict,port-forwarding,permitopen="localhost:1",command="/usr/bin/false"` 使這把金鑰只能做轉發：不能開 shell、不能執行指令，也不能連進 Mac 的其他服務。
 
+### 只用 SSH 遠端設定（人不在 Mac 旁邊）
+
+前提：Mac 的「遠端登入」已經打開，而且你能用 SSH 登入。設定畫面第 3 步選「我用 SSH 登入 Mac」，會產生填好的指令。手動做的話：
+
+```powershell
+ssh amy@<Mac>                      # 登入後貼上 A2 那段（公鑰換成自己的）
+```
+```bash
+ssh-keyscan -t ed25519 localhost 2>/dev/null | ssh-keygen -lf -   # 在 Mac 上印出指紋，抄回 A 端核對
+sudo pmset -c sleep 0              # 選用：插電時不睡眠
+```
+直連模式到這裡就完成。要走 WSS，在解壓後的 darwin 發布包資料夾（已放入兩個 `.pem`）執行：
+```powershell
+ssh amy@<Mac> "mkdir -m 700 -p wisp-setup"
+scp lrssh setup-macos.sh domain.cert.pem private.key.pem amy@<Mac>:wisp-setup/
+ssh -t amy@<Mac> "cd wisp-setup && sudo bash setup-macos.sh && rm private.key.pem"
+```
+
+> 登入時若出現 `Are you sure you want to continue connecting`，代表這台電腦還沒確認過對方，
+> 從這條連線抄回的指紋不能當證明；請在同一個區網內做，或請 Mac 旁的人核對。
+
 ### A3. A 端設定（Windows）指向 Mac
 
 `lrssh.json`：
