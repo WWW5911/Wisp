@@ -17,7 +17,7 @@ The home computer can be a **Mac, a Linux machine or another Windows PC**. The s
 
 ## Status
 
-**Beta.** Both modes, direct SSH and SSH over encrypted web traffic (WSS), have been run end to end with the real `ssh.exe` against a simulated home computer. **Wisp has not been fully verified against a physical Mac, Linux machine or second Windows PC.** Any version may bring incompatible changes, so stay on a release you have tried.
+**Beta.** Both modes, direct SSH and SSH over encrypted web traffic (WSS), have been run end to end with the real `ssh.exe` against a simulated home computer. Direct SSH has also been used with a physical Mac. **WSS mode, and a Linux machine or second Windows PC as the home computer, have not been verified on physical machines.** Any version may bring incompatible changes, so stay on a release you have tried.
 
 ## Requirements
 
