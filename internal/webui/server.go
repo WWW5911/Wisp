@@ -1,25 +1,25 @@
-// Package webui 提供本機（127.0.0.1）管理主控台：狀態、控制、設定、金鑰、自啟、日誌。
-// 以隨機權杖保護，僅限本機存取。
+// Package webui 提供本機（127.0.0.1）管理主控台。以隨機權杖保護，僅限本機存取。
+//
+// 原則：介面顯示的每一件事都要有依據。能驗證的才說「已確認」，
+// 只知道「Mac 連進來過」就不說「備份成功」。
 package webui
 
 import (
 	"context"
 	"crypto/rand"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
-	_ "embed"
 	"fmt"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
+	"sync"
 	"time"
 
+	"lrssh/internal/activity"
 	"lrssh/internal/config"
-	"lrssh/internal/keystore"
 	"lrssh/internal/logbuf"
 	"lrssh/internal/manager"
 	"lrssh/internal/schedule"
@@ -33,19 +33,24 @@ type Server struct {
 	mgr   *manager.Manager
 	logs  *logbuf.Buffer
 	token string
-	ln    net.Listener
+
+	mu      sync.Mutex
+	url     string
+	auto    cached[autostart]
+	pinned  cached[bool]
+	pending *sshrunner.HostKey // 已取得、等使用者核對的 Mac 身分
+	mac     *macCheck          // 最近一次檢查 Mac 的結果
 }
 
 func New(mgr *manager.Manager, logs *logbuf.Buffer) *Server {
 	return &Server{mgr: mgr, logs: logs}
 }
 
-// URL 回傳含權杖的管理介面網址（需先 Start）。
+// URL 回傳含權杖的管理介面網址；尚未開始服務時為空字串。
 func (s *Server) URL() string {
-	if s.ln == nil {
-		return ""
-	}
-	return fmt.Sprintf("http://%s/?t=%s", s.ln.Addr().String(), s.token)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.url
 }
 
 // Start 綁定 127.0.0.1 隨機埠並開始服務，直到 ctx 取消。
@@ -58,20 +63,25 @@ func (s *Server) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	s.ln = ln
+	s.mu.Lock()
+	s.url = fmt.Sprintf("http://%s/?t=%s", ln.Addr(), s.token)
+	s.mu.Unlock()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", s.auth(s.handleIndex))
-	mux.HandleFunc("/api/status", s.auth(s.handleStatus))
-	mux.HandleFunc("/api/control", s.auth(s.handleControl))
-	mux.HandleFunc("/api/config", s.auth(s.handleConfig))
-	mux.HandleFunc("/api/keygen", s.auth(s.handleKeygen))
-	mux.HandleFunc("/api/pinhost", s.auth(s.handlePinHost))
-	mux.HandleFunc("/api/autostart", s.auth(s.handleAutostart))
-	mux.HandleFunc("/api/logs", s.auth(s.handleLogs))
-	mux.HandleFunc("/api/deployguide", s.auth(s.handleDeployGuide))
-	mux.HandleFunc("/api/progress", s.auth(s.handleProgress))
-	mux.HandleFunc("/api/setup", s.auth(s.handleSetup))
+	mux.HandleFunc("GET /{$}", s.auth(s.handleIndex))
+	mux.HandleFunc("GET /api/status", s.auth(s.handleStatus))
+	mux.HandleFunc("GET /api/guide", s.auth(s.handleGuide))
+	mux.HandleFunc("GET /api/logs", s.auth(s.handleLogs))
+	mux.HandleFunc("GET /api/config", s.auth(s.handleConfigGet))
+	mux.HandleFunc("PUT /api/config", s.auth(s.handleConfigPut))
+	mux.HandleFunc("POST /api/control", s.auth(s.handleControl))
+	mux.HandleFunc("POST /api/setup", s.auth(s.handleSetup))
+	mux.HandleFunc("POST /api/keep", s.auth(s.handleKeep))
+	mux.HandleFunc("POST /api/key", s.auth(s.handleKey))
+	mux.HandleFunc("POST /api/check-mac", s.auth(s.handleCheckMac))
+	mux.HandleFunc("POST /api/identity", s.auth(s.handleIdentity))
+	mux.HandleFunc("POST /api/trust", s.auth(s.handleTrust))
+	mux.HandleFunc("POST /api/autostart", s.auth(s.handleAutostart))
 
 	srv := &http.Server{Handler: mux}
 	go func() { <-ctx.Done(); srv.Close() }()
@@ -82,9 +92,14 @@ func (s *Server) Start(ctx context.Context) error {
 func (s *Server) auth(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("t") != s.token && r.Header.Get("X-Token") != s.token {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			http.Error(w, "這個網址已失效，請從系統匣的 Wisp 圖示重新開啟。", http.StatusUnauthorized)
 			return
 		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; connect-src 'self'; img-src data:; "+
+			"style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'")
 		h(w, r)
 	}
 }
@@ -94,469 +109,198 @@ func writeJSON(w http.ResponseWriter, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 
+func ok(w http.ResponseWriter) { writeJSON(w, map[string]any{"ok": true}) }
+
+// fail 回報失敗；code 供介面對應修法，detail 為原文。
+func fail(w http.ResponseWriter, code, detail string) {
+	writeJSON(w, map[string]any{"ok": false, "code": code, "error": detail})
+}
+
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Write(indexHTML)
 }
 
-func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
-	sm := s.mgr.LastSample()
-	reg, task, _ := schedule.AutostartStatus()
-	resp := map[string]any{
-		"running":        s.mgr.Running(),
-		"state":          s.mgr.State().String(),
-		"connected":      sm.Connected,
-		"activeSessions": sm.ActiveSessions,
-		"cfgPath":        s.mgr.CfgPath(),
-		"autostart":      map[string]bool{"registry": reg, "task": task},
+// cached 為短期快取，避免每次輪詢都啟動子行程。
+type cached[T any] struct {
+	at  time.Time
+	key string
+	val T
+}
+
+func (c *cached[T]) get(ttl time.Duration, key string, load func() T) T {
+	if c.at.IsZero() || c.key != key || time.Since(c.at) > ttl {
+		c.val, c.at, c.key = load(), time.Now(), key
 	}
-	if cfg, err := config.Load(s.mgr.CfgPath()); err == nil {
-		resp["config"] = map[string]any{
-			"host": cfg.Server.Host, "user": cfg.Server.User,
-			"wssUrl": cfg.Server.WSSURL, "forwards": cfg.Forwards,
-			"idleWindow": cfg.Idle.WindowSeconds, "cron": cfg.Schedule.OpenCron,
+	return c.val
+}
+
+type autostart struct {
+	On     bool `json:"on"`     // 會以目前設定啟動
+	Broken bool `json:"broken"` // 有註冊，但指向別的設定或已不存在的程式
+}
+
+func (s *Server) autostart() autostart {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.auto.get(30*time.Second, "", func() autostart {
+		reg, task, _ := schedule.AutostartEntries()
+		on := reg.Launches(s.mgr.CfgPath()) || task.Launches(s.mgr.CfgPath())
+		return autostart{On: on, Broken: !on && (reg != nil || task != nil)}
+	})
+}
+
+func (s *Server) hostPinned(cfg *config.Config) bool {
+	fi, err := os.Stat(cfg.Server.KnownHostsFile)
+	if err != nil {
+		return false
+	}
+	key := fmt.Sprint(cfg.Server.KnownHostsFile, cfg.Server.KnownHostsName(), fi.ModTime(), fi.Size())
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pinned.get(time.Hour, key, func() bool { return sshrunner.HostPinned(cfg) })
+}
+
+// ms 將時間轉為毫秒；零值回傳 0。
+func ms(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.UnixMilli()
+}
+
+func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
+	n := s.mgr.Snapshot()
+	last := func(k activity.Kind) any {
+		if e, ok := s.mgr.Events().Last(k); ok {
+			return map[string]any{"at": ms(e.At), "seconds": e.Seconds}
 		}
+		return nil
+	}
+	resp := map[string]any{
+		"now":         time.Now().UnixMilli(),
+		"running":     s.mgr.Running(),
+		"state":       n.State.String(),
+		"stage":       n.Stage,
+		"code":        n.Code,
+		"detail":      n.Detail,
+		"failures":    n.Failures,
+		"nextRetry":   ms(n.NextRetry),
+		"connectedAt": ms(n.ConnectedAt),
+		"reason":      n.Reason,
+		"sessions":    n.Sessions,
+		"visitSince":  ms(n.VisitSince),
+		"localFailed": ms(n.LocalFailed),
+		"nextOpen":    ms(s.mgr.NextOpen()),
+		"stale":       s.mgr.Stale(),
+		"lastVisit":   last(activity.Visit),
+		"lastStay":    ms(s.mgr.Events().LastStay()),
+		"lastConnect": last(activity.Connected),
+		"days":        days(s.mgr.Events()),
+		"autostart":   s.autostart(),
+		"events":      recent(s.mgr.Events().Events(), 30),
+	}
+
+	_, statErr := os.Stat(s.mgr.CfgPath())
+	resp["hasConfig"] = statErr == nil
+	cfg, err := config.Load(s.mgr.CfgPath())
+	if err != nil {
+		if statErr == nil {
+			resp["configError"] = err.Error()
+		}
+		writeJSON(w, resp)
+		return
+	}
+	configured := len(cfg.Server.UneditedFields()) == 0
+	resp["configured"] = configured
+	resp["config"] = map[string]any{
+		"host": cfg.Server.Host, "user": cfg.Server.User, "port": cfg.Server.Port,
+		"wssUrl": cfg.Server.WSSURL, "forwards": cfg.Forwards, "keep": keepOf(cfg),
+	}
+	s.mu.Lock()
+	mac := s.mac
+	s.mu.Unlock()
+	if mac != nil && mac.Target != macTarget(cfg) {
+		mac = nil // 換了目標，舊的檢查結果不算數
+	}
+	resp["checks"] = map[string]any{
+		"key":    keyReady(cfg),
+		"local":  manager.LocalReady(cfg),
+		"mac":    mac,
+		"pinned": configured && s.hostPinned(cfg),
 	}
 	writeJSON(w, resp)
 }
 
+// days 回傳最近 14 天 Mac 每天連進來幾次；還沒開始記錄的日子為 -1。
+func days(l *activity.Log) []map[string]any {
+	out := []map[string]any{}
+	for _, d := range l.Days(time.Now(), 14) {
+		n := d.Visits
+		if !d.Known {
+			n = -1
+		}
+		out = append(out, map[string]any{"at": ms(d.Date), "n": n})
+	}
+	return out
+}
+
+// recent 取最後 n 則事件，新的在前。
+func recent(ev []activity.Event, n int) []map[string]any {
+	out := []map[string]any{}
+	for i := len(ev) - 1; i >= 0 && len(out) < n; i-- {
+		out = append(out, map[string]any{
+			"at": ms(ev[i].At), "kind": ev[i].Kind, "code": ev[i].Code, "seconds": ev[i].Seconds,
+		})
+	}
+	return out
+}
+
 func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
-	action := r.URL.Query().Get("action")
 	var err error
-	switch action {
-	case "start":
-		err = s.mgr.Start()
-	case "stop":
-		s.mgr.Stop()
-	case "restart":
+	switch r.URL.Query().Get("action") {
+	case "connect":
 		err = s.mgr.Restart()
+	case "stop":
+		s.mgr.Pause()
 	default:
 		http.Error(w, "unknown action", http.StatusBadRequest)
 		return
 	}
 	if err != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+		fail(w, "config", err.Error())
 		return
 	}
-	writeJSON(w, map[string]any{"ok": true})
-}
-
-func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
-	path := s.mgr.CfgPath()
-	if r.Method == http.MethodGet {
-		b, err := os.ReadFile(path)
-		if err != nil {
-			writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		writeJSON(w, map[string]any{"ok": true, "text": string(b)})
-		return
-	}
-	// PUT/POST：驗證後存檔
-	var body struct {
-		Text string `json:"text"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(body.Text), 0o600); err != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	if _, err := config.Load(tmp); err != nil {
-		os.Remove(tmp)
-		writeJSON(w, map[string]any{"ok": false, "error": "設定無效: " + err.Error()})
-		return
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	writeJSON(w, map[string]any{"ok": true, "note": "已儲存；重啟通道後生效"})
-}
-
-func (s *Server) handleKeygen(w http.ResponseWriter, r *http.Request) {
-	cfg, err := config.Load(s.mgr.CfgPath())
-	if err != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	dest := cfg.Server.IdentityDPAPI
-	if dest == "" {
-		writeJSON(w, map[string]any{"ok": false, "error": "設定未指定 identity_dpapi"})
-		return
-	}
-	pubPath := strings.TrimSuffix(dest, ".dpapi") + ".pub"
-
-	// 已有金鑰：冪等處理——確保 .pub 存在（必要時由加密私鑰還原），回傳授權行，不覆寫私鑰。
-	if fileExists(dest) {
-		pub, e := os.ReadFile(pubPath)
-		if e != nil {
-			priv, de := keystore.LoadDecrypted(dest)
-			if de != nil {
-				writeJSON(w, map[string]any{"ok": false, "error": de.Error()})
-				return
-			}
-			pub, e = keystore.PublicFromPrivate(cfg.SSHKeygenPath(), priv)
-			if e != nil {
-				writeJSON(w, map[string]any{"ok": false, "error": e.Error()})
-				return
-			}
-			os.WriteFile(pubPath, pub, 0o644)
-		}
-		writeJSON(w, map[string]any{"ok": true, "authLine": keystore.AuthorizedKeysLine(pub), "existed": true})
-		return
-	}
-
-	// 全新產生
-	priv, pub, err := keystore.GenerateEd25519(cfg.SSHKeygenPath(),
-		fmt.Sprintf("lrssh %s@%s", cfg.Server.User, cfg.Server.Host))
-	if err != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	if err := keystore.SaveEncrypted(dest, priv); err != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	os.WriteFile(pubPath, pub, 0o644)
-	writeJSON(w, map[string]any{"ok": true, "authLine": keystore.AuthorizedKeysLine(pub)})
-}
-
-func (s *Server) handlePinHost(w http.ResponseWriter, r *http.Request) {
-	cfg, err := config.Load(s.mgr.CfgPath())
-	if err != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	if cfg.Server.KnownHostsFile == "" {
-		writeJSON(w, map[string]any{"ok": false, "error": "未設定 known_hosts_file"})
-		return
-	}
-	if dir := filepath.Dir(cfg.Server.KnownHostsFile); dir != "" {
-		os.MkdirAll(dir, 0o700)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	cmd, cleanup, err := sshrunner.PreparePin(ctx, cfg)
-	if err != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	defer cleanup()
-	cmd.Run()
-
-	kg := cfg.SSHKeygenPath()
-	if exec.Command(kg, "-F", cfg.Server.Host, "-f", cfg.Server.KnownHostsFile).Run() != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": "未能記錄 host key（B 是否可連線？）"})
-		return
-	}
-	out, _ := exec.Command(kg, "-l", "-F", cfg.Server.Host, "-f", cfg.Server.KnownHostsFile).CombinedOutput()
-	writeJSON(w, map[string]any{"ok": true, "fingerprint": strings.TrimSpace(string(out))})
+	ok(w)
 }
 
 func (s *Server) handleAutostart(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet {
-		reg, task, _ := schedule.AutostartStatus()
-		writeJSON(w, map[string]any{"registry": reg, "task": task})
-		return
-	}
-	action := r.URL.Query().Get("action")
-	switch action {
-	case "uninstall":
-		if err := schedule.UninstallAutostart(); err != nil {
-			writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-	case "install":
-		exe, err := os.Executable()
-		if err != nil {
-			writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-			return
-		}
-		method := schedule.Method(r.URL.Query().Get("method"))
-		if method != schedule.MethodRegistry && method != schedule.MethodTask {
-			method = schedule.MethodRegistry
-		}
-		mode := r.URL.Query().Get("mode")
-		if mode != "--daemon" && mode != "--tray" {
-			mode = "--tray"
-		}
-		if err := schedule.InstallAutostart(exe, s.mgr.CfgPath(), method, mode); err != nil {
-			writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-			return
+	var err error
+	switch r.URL.Query().Get("action") {
+	case "off":
+		err = schedule.UninstallAutostart()
+	case "on":
+		// 必須用絕對路徑：登入時的工作目錄和現在不同。
+		var exe, cfg string
+		if exe, err = os.Executable(); err == nil {
+			if cfg, err = filepath.Abs(s.mgr.CfgPath()); err == nil {
+				err = schedule.InstallAutostart(exe, cfg, schedule.MethodRegistry, "--tray")
+			}
 		}
 	default:
 		http.Error(w, "unknown action", http.StatusBadRequest)
 		return
 	}
-	writeJSON(w, map[string]any{"ok": true})
+	s.mu.Lock()
+	s.auto = cached[autostart]{}
+	s.mu.Unlock()
+	if err != nil {
+		fail(w, "autostart", err.Error())
+		return
+	}
+	ok(w)
 }
 
 func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, map[string]any{"lines": s.logs.Lines()})
-}
-
-// handleDeployGuide 依目前設定動態產生 B 端(macOS) 部署逐步指令。
-func (s *Server) handleDeployGuide(w http.ResponseWriter, r *http.Request) {
-	cfg, err := config.Load(s.mgr.CfgPath())
-	if err != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	domain := cfg.Server.Host
-	if cfg.Server.WSSURL != "" {
-		if u, e := url.Parse(cfg.Server.WSSURL); e == nil && u.Hostname() != "" {
-			domain = u.Hostname()
-		}
-	}
-	user := cfg.Server.User
-	remote := 7022
-	local := 22
-	if len(cfg.Forwards) > 0 {
-		remote, local = cfg.Forwards[0].Remote, cfg.Forwards[0].Local
-	}
-
-	authLine := "（尚未產生金鑰，請先到「金鑰」分頁按『產生金鑰』）"
-	pubPath := strings.TrimSuffix(cfg.Server.IdentityDPAPI, ".dpapi") + ".pub"
-	if pub, e := os.ReadFile(pubPath); e == nil {
-		authLine = keystore.AuthorizedKeysLine(pub)
-	}
-
-	type step struct {
-		Title string `json:"title"`
-		Desc  string `json:"desc"`
-		Code  string `json:"code"`
-	}
-	steps := []step{
-		{
-			Title: "在 Mac：複製檔案",
-			Desc:  "把 lrssh 的 macOS 執行檔（Intel 用 lrssh-darwin-amd64、Apple Silicon 用 lrssh-darwin-arm64）、TLS 憑證（domain.cert.pem、private.key.pem）、以及 setup-macos.sh 放到 Mac 同一個資料夾。",
-			Code:  "",
-		},
-		{
-			Title: "在 Mac：開啟遠端登入",
-			Desc:  "讓安全通道能連入 Mac。",
-			Code:  "sudo systemsetup -setremotelogin on",
-		},
-		{
-			Title: "在 Mac：加入授權公鑰（" + user + " 帳號）",
-			Desc:  "這把金鑰只能做轉發（restrict），不能登入 shell。在 Mac 上（以 " + user + " 登入）執行：",
-			Code: "mkdir -p ~/.ssh && chmod 700 ~/.ssh\n" +
-				"echo '" + authLine + "' >> ~/.ssh/authorized_keys\n" +
-				"chmod 600 ~/.ssh/authorized_keys",
-		},
-		{
-			Title: "在 Mac：安裝並啟動服務",
-			Desc:  "在放檔案的資料夾執行安裝腳本，會裝好程式、憑證，並常駐背景服務（TLS :443 → 本機 sshd）。",
-			Code:  "sudo bash setup-macos.sh",
-		},
-		{
-			Title: "在 Mac：驗證對外正常",
-			Desc:  "任何地方執行，應回 200 It works.（代表 " + domain + " 的 443 已就緒）。完成後回本視窗按「檢查 B 端是否就緒」。",
-			Code:  "curl -I https://" + domain + "/",
-		},
-		{
-			Title: "在這台 Windows：開啟檔案分享服務",
-			Desc:  "備份時 Mac 會透過通道連回這台電腦拉資料，所以這台需要 OpenSSH Server。請開『以系統管理員執行的 PowerShell』：",
-			Code: "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0\n" +
-				"Set-Service sshd -StartupType Automatic\n" +
-				"Start-Service sshd",
-		},
-		{
-			Title: "回到本視窗：完成連線",
-			Desc:  "以上都完成後，在步驟 4 按『記錄並顯示指紋』核對一致，再到步驟 5 按『立即連線』。",
-			Code:  "",
-		},
-		{
-			Title: "日後備份：用 FreeFileSync",
-			Desc:  "通道建立後，在 Mac 用 FreeFileSync 以 SFTP 連到 localhost:" + itoa(remote) + "（通到這台 Windows），帳號密碼用這台 Windows 的登入帳密。",
-			Code:  "",
-		},
-	}
-	_ = local
-
-	writeJSON(w, map[string]any{
-		"ok":       true,
-		"domain":   domain,
-		"user":     user,
-		"authLine": authLine,
-		"steps":    steps,
-	})
-}
-
-func itoa(n int) string { return fmt.Sprintf("%d", n) }
-
-// probeB 以 TCP 連線探測 B 端 :443（或 WSS 指定埠）是否可達。
-// 用可達性而非 HTTP，容忍自簽憑證、避免阻塞過久。
-func probeB(hostport string) bool {
-	if hostport == "" {
-		return false
-	}
-	c, err := net.DialTimeout("tcp", hostport, 2*time.Second)
-	if err != nil {
-		return false
-	}
-	c.Close()
-	return true
-}
-
-// wssTarget 由設定推得要探測的 host:port。
-func wssTarget(cfg *config.Config, domain string) string {
-	if cfg.Server.WSSURL != "" {
-		if u, e := url.Parse(cfg.Server.WSSURL); e == nil && u.Host != "" {
-			h := u.Host
-			if !strings.Contains(h, ":") {
-				h += ":443"
-			}
-			return h
-		}
-	}
-	if domain == "" {
-		return ""
-	}
-	return domain + ":443"
-}
-
-func keyPresent(cfg *config.Config) bool {
-	if cfg.Server.IdentityDPAPI == "" {
-		return cfg.Server.IdentityFile != "" && fileExists(cfg.Server.IdentityFile)
-	}
-	pubPath := strings.TrimSuffix(cfg.Server.IdentityDPAPI, ".dpapi") + ".pub"
-	return fileExists(cfg.Server.IdentityDPAPI) || fileExists(pubPath)
-}
-
-func fileExists(p string) bool {
-	if p == "" {
-		return false
-	}
-	_, err := os.Stat(p)
-	return err == nil
-}
-
-func hostPinned(cfg *config.Config) bool {
-	if cfg.Server.KnownHostsFile == "" {
-		return false
-	}
-	return exec.Command(cfg.SSHKeygenPath(), "-F", cfg.Server.Host, "-f", cfg.Server.KnownHostsFile).Run() == nil
-}
-
-// handleProgress 以 doctor 式邏輯回傳每步完成狀態與「下一步」。
-func (s *Server) handleProgress(w http.ResponseWriter, r *http.Request) {
-	type pstep struct {
-		ID    string `json:"id"`
-		Title string `json:"title"`
-		Done  bool   `json:"done"`
-	}
-	cfg, err := config.Load(s.mgr.CfgPath())
-	connected := s.mgr.State().String() == "CONNECTED"
-
-	cfgOK := err == nil
-	userSet := cfgOK && cfg.Server.User != "" && cfg.Server.User != "CHANGE_ME_mac_user" && cfg.Server.Host != ""
-	hasKey := cfgOK && keyPresent(cfg)
-	domain := ""
-	if cfgOK {
-		domain = cfg.Server.Host
-		if cfg.Server.WSSURL != "" {
-			if u, e := url.Parse(cfg.Server.WSSURL); e == nil && u.Hostname() != "" {
-				domain = u.Hostname()
-			}
-		}
-	}
-	bReady := false
-	pinned := false
-	if cfgOK {
-		bReady = probeB(wssTarget(cfg, domain))
-		pinned = hostPinned(cfg)
-	}
-
-	steps := []pstep{
-		{"config", "設定連線目標", userSet},
-		{"key", "產生金鑰", hasKey},
-		{"deployB", "部署 B 端（Mac）", bReady},
-		{"pin", "核對 B 端身分", pinned},
-		{"connect", "建立連線", connected},
-	}
-	next := ""
-	nextHint := ""
-	for _, st := range steps {
-		if !st.Done {
-			next = st.ID
-			break
-		}
-	}
-	switch next {
-	case "config":
-		nextHint = "填寫 B 端網址與帳號"
-	case "key":
-		nextHint = "產生這台電腦的身分金鑰"
-	case "deployB":
-		nextHint = "在 Mac 上完成部署（本頁有逐步指令）"
-	case "pin":
-		nextHint = "核對並記住 B 端的身分指紋"
-	case "connect":
-		nextHint = "建立通道連線"
-	case "":
-		nextHint = "全部完成，通道已連線"
-	}
-	writeJSON(w, map[string]any{
-		"ok": cfgOK, "steps": steps, "next": next, "nextHint": nextHint,
-		"connected": connected, "bReady": bReady, "domain": domain,
-	})
-}
-
-// handleSetup 以表單欄位安全地寫入設定（保留其他欄位，自動帶入金鑰/known_hosts 預設路徑）。
-func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Host, WSSURL, User string
-		Remote, Local      int
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	path := s.mgr.CfgPath()
-	var c config.Config
-	if b, err := os.ReadFile(path); err == nil {
-		b = []byte(strings.TrimPrefix(string(b), "\ufeff"))
-		json.Unmarshal(b, &c)
-	} else {
-		json.Unmarshal(config.Sample(), &c)
-	}
-	c.Server.Host = strings.TrimSpace(req.Host)
-	c.Server.WSSURL = strings.TrimSpace(req.WSSURL)
-	c.Server.User = strings.TrimSpace(req.User)
-	if req.Remote > 0 && req.Local > 0 {
-		c.Forwards = []config.Forward{{Remote: req.Remote, Local: req.Local, LocalHost: "localhost"}}
-	}
-	if c.Server.IdentityDPAPI == "" {
-		c.Server.IdentityDPAPI = "./keys/id_ed25519.dpapi"
-	}
-	if c.Server.KnownHostsFile == "" {
-		c.Server.KnownHostsFile = "./keys/known_hosts"
-	}
-	out, err := json.MarshalIndent(&c, "", "  ")
-	if err != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, out, 0o600); err != nil {
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	if _, err := config.Load(tmp); err != nil {
-		os.Remove(tmp)
-		writeJSON(w, map[string]any{"ok": false, "error": "設定無效: " + err.Error()})
-		return
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
-		writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	writeJSON(w, map[string]any{"ok": true})
+	writeJSON(w, map[string]any{"ok": true, "lines": s.logs.Lines()})
 }

@@ -64,7 +64,7 @@ func TestGenerateEd25519(t *testing.T) {
 		t.Fatalf("公鑰格式異常: %.40s", pub)
 	}
 	line := AuthorizedKeysLine(pub)
-	if !strings.HasPrefix(line, "restrict,port-forwarding ssh-ed25519 ") {
+	if !strings.HasPrefix(line, `restrict,port-forwarding,permitopen="localhost:1",command="/usr/bin/false" ssh-ed25519 `) {
 		t.Fatalf("authorized_keys 行異常: %s", line)
 	}
 }

@@ -4,7 +4,7 @@
 #   VERSION=v1.2.3 scripts/build-release.sh
 #
 # 全部為純 Go（CGO 關閉），可在單一 Linux 機器上建出 Windows/Linux/macOS。
-# Windows 產出主控台版 lrssh.exe 與無視窗版 lrssh-tray.exe；
+# Windows 產出主控台版 lrssh.exe 與無視窗版 Wisp.exe；
 # Linux/macOS 只需 lrssh（B 端 wsserver）。
 set -euo pipefail
 
@@ -40,11 +40,14 @@ for t in "${targets[@]}"; do
 
   if [ "$goos" = "windows" ]; then
     build "$goos" "$goarch" "$stage/lrssh.exe"
-    build "$goos" "$goarch" "$stage/lrssh-tray.exe" "-H windowsgui"
+    build "$goos" "$goarch" "$stage/Wisp.exe" "-H windowsgui"
   else
     build "$goos" "$goarch" "$stage/lrssh"
   fi
   cp README.md "$stage/"
+  if [ "$goos" = "darwin" ]; then
+    cp server/setup-macos.sh "$stage/"
+  fi
 
   if [ "$goos" = "windows" ]; then
     (cd "$stage" && zip -q -r "$root/$OUT/${name}.zip" .)

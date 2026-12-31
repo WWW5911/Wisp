@@ -4,6 +4,8 @@
 # secrets & live config
 /keys/
 lrssh.json
+lrssh.json.*
+lrssh.activity.json*
 
 # go
 *.exe

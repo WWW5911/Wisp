@@ -3,416 +3,1092 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wisp 管理主控台</title>
+<title>Wisp</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 5C11 5 6 10 10 15' stroke='%231c8a70' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='9.6' cy='16.5' r='3.6' fill='%231c8a70'/%3E%3C/svg%3E">
 <style>
-  :root{
-    --bg:#0B1020;--panel:#141A2E;--panel2:#1C2440;--line:#2A3350;--fg:#EDF0F7;--mut:#94A0C0;
-    --acc:#5EEAD4;--acc-d:#0D9488;--acc-ink:#042E2A;--warn:#FBBF24;--err:#FB7185;--focus:#8fd0ff;
-    --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px;
-    --r:12px;--r-sm:8px;
-    --f-xl:21px;--f-lg:15px;--f-md:14px;--f-sm:13px;--f-xs:12px;
-    --font-ui:"Segoe UI Variable Display","Segoe UI","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;font:var(--f-md)/1.55 var(--font-ui);background:
-    radial-gradient(1100px 500px at 80% -10%, #16203a 0%, transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, #122a2e 0%, transparent 55%), var(--bg);
-    background-attachment:fixed;color:var(--fg)}
-  .num,.stat .n,#d-sess,.pill,pre.code,#m-conn{font-variant-numeric:tabular-nums}
-  :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:3px}
-  .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);border:0}
-  header{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-4) var(--sp-5);border-bottom:1px solid var(--line);background:var(--panel)}
-  .brand b{font-size:17px;letter-spacing:.3px;display:block}
-  .brand span{font-size:var(--f-xs);color:var(--mut)}
-  .pill{margin-left:auto;display:flex;align-items:center;gap:var(--sp-2);background:var(--panel2);border:1px solid var(--line);padding:6px 13px;border-radius:999px;font-weight:600;font-size:var(--f-sm)}
-  .pill.s-on{color:var(--acc);border-color:#2f6b47}
-  .pill.s-mid{color:var(--warn);border-color:#6b5a2f}
-  .pill.s-off{color:var(--mut)} .pill.s-err{color:var(--err);border-color:#6b2f2f}
-  .adv-link{margin-left:var(--sp-3);color:var(--mut);font-size:var(--f-sm);background:none;border:none;cursor:pointer;padding:6px 8px;border-radius:var(--r-sm)}
-  .adv-link:hover{background:var(--panel2);color:var(--fg)}
-  .banner{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-5);background:linear-gradient(90deg,#16241b,#171a21);border-bottom:1px solid var(--line)}
-  .banner .k{color:var(--acc);font-weight:700}
-  .banner button{margin-left:auto}
-  main{padding:var(--sp-6) var(--sp-5);max-width:860px;margin:0 auto}
-  .btn{background:var(--acc);color:var(--acc-ink);border:none;padding:9px 18px;border-radius:var(--r-sm);cursor:pointer;font-size:var(--f-md);font-weight:700;transition:filter .15s,transform .05s,background .15s}
-  .btn:hover{filter:brightness(1.07)} .btn:active{transform:translateY(1px)}
-  .btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
-  .btn.ghost{background:none;border:1px solid var(--line);color:var(--fg);font-weight:500}
-  .btn.ghost:hover{background:var(--panel2);filter:none}
-  .btn.sm{padding:5px 12px;font-size:var(--f-sm)}
-  .btn .spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:6px;vertical-align:-2px;animation:spin .7s linear infinite}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-5);margin-bottom:var(--sp-4);box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
-  .card h3{margin:0 0 var(--sp-3);font-size:var(--f-lg);font-weight:600}
-  .hint{color:var(--mut);font-size:var(--f-sm)}
-  .msg{font-size:var(--f-sm)}.msg.ok{color:var(--acc)}.msg.err{color:var(--err)}.msg.wait{color:var(--warn)}
-  label{display:block;font-size:var(--f-sm);color:var(--mut);margin:var(--sp-3) 0 var(--sp-1)}
-  input[type=text],input[type=number]{width:100%;background:#0b0e12;border:1px solid var(--line);color:var(--fg);border-radius:var(--r-sm);padding:9px 11px;font-size:var(--f-md)}
-  .two{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4)}
-  .row{display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center;margin-top:var(--sp-3)}
-  pre.code{background:#0a0c10;border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--sp-3);margin:0;white-space:pre-wrap;word-break:break-all;font:12.5px/1.5 Consolas,monospace;color:#cfe3ff}
-  .codewrap{position:relative;margin-top:var(--sp-2)}
-  .codewrap .cpy{position:absolute;right:var(--sp-2);top:var(--sp-2)}
-  /* stepper */
-  .stepper{list-style:none;margin:0;padding:0}
-  .step{border:1px solid var(--line);border-radius:var(--r);margin-bottom:var(--sp-3);background:var(--panel);overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
-  .step-head{display:flex;align-items:center;gap:var(--sp-3);padding:15px 18px;cursor:pointer;width:100%;background:none;border:none;color:var(--fg);font:inherit;text-align:left}
-  .step-head:hover{background:var(--panel2)}
-  .step .num{width:26px;height:26px;flex:none;border-radius:50%;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:var(--f-sm);color:var(--mut);transition:background .2s,color .2s}
-  .step .st-title{font-weight:600}
-  .step .st-tag{margin-left:auto;font-size:var(--f-xs);color:var(--mut)}
-  .step-body{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .28s ease,opacity .2s ease,visibility 0s linear .28s}
-  .step-body>.inner{overflow:hidden;padding:0 18px 0 56px}
-  .step.current{border-color:var(--acc-d);border-left:3px solid var(--acc)}
-  .step.current .step-body{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .28s ease,opacity .2s ease}
-  .step.current .step-body>.inner{padding-bottom:18px}
-  .step.current .num{background:var(--acc-d);border-color:var(--acc);color:#fff}
-  .step.done .num{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
-  .step.done .num.just{animation:tick .4s ease}
-  .step.done .st-tag{color:var(--acc)}
-  .step.locked{opacity:.5}
-  .step.locked .step-head{cursor:not-allowed}
-  /* dashboard */
-  .hero.cele{animation:heroglow .9s ease}
-  @keyframes heroglow{0%{box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 0 0 0 rgba(94,234,212,0)}45%{box-shadow:0 0 26px -2px rgba(94,234,212,.55)}100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 0 0 0 rgba(94,234,212,0)}}
-  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-3);margin-bottom:var(--sp-4)}
-  .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-4)}
-  .stat .n{font-size:var(--f-xl);font-weight:700}.stat .l{color:var(--mut);font-size:var(--f-xs);margin-top:var(--sp-1)}
-  details.adv{margin-top:var(--sp-5);border-top:1px solid var(--line);padding-top:var(--sp-3)}
-  details.adv>summary{cursor:pointer;color:var(--mut);font-size:var(--f-sm);list-style:none}
-  details.adv>summary::-webkit-details-marker{display:none}
-  textarea{width:100%;min-height:240px;background:#0a0c10;color:#cfe;border:1px solid var(--line);border-radius:var(--r-sm);padding:11px;font:12.5px/1.5 Consolas,monospace}
-  pre.log{background:#0a0c10;border:1px solid var(--line);border-radius:var(--r-sm);padding:11px;height:300px;overflow:auto;white-space:pre-wrap;font:12px/1.5 Consolas,monospace;color:#bcd}
-  .hide{display:none!important}
-  /* 品牌 logo mark（圓點＋煙尾） */
-  .mark{width:22px;height:22px;flex:none}
-  .mark .tail{stroke:var(--acc);stroke-width:2;fill:none;stroke-linecap:round;opacity:.85}
-  .mark .dot{fill:var(--acc)}
-  /* 招牌動線：一縷煙把資料送回家 A→B */
-  .chan{width:240px;height:64px;flex:none}
-  .chan .line{stroke:var(--line);stroke-width:1.6;fill:none;stroke-dasharray:3 6}
-  .chan .node{fill:var(--panel2);stroke:var(--line);stroke-width:1.5}
-  .chan .lbl{fill:var(--mut);font-size:9px}
-  .chan .smoke{fill:var(--acc);opacity:0;offset-path:path('M18 46 C 84 10,156 10,222 46');offset-distance:0}
-  .hero{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-4) var(--sp-5);border-radius:var(--r);border:1px solid var(--line);background:var(--panel);margin-bottom:var(--sp-4);box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
-  .hero .big{font-size:var(--f-xl);font-weight:700;letter-spacing:-.01em}
-  .hero .sub{color:var(--mut);font-size:var(--f-sm);margin-top:2px}
-  .hero.s-on .line{stroke:var(--acc);opacity:.7;animation:flow 2.4s linear infinite}
-  .hero.s-on .node-b{fill:var(--acc);stroke:var(--acc);filter:drop-shadow(0 0 6px var(--acc))}
-  .hero.s-on .smoke{animation:home 2.8s ease-in-out infinite}
-  .hero.s-mid .line{stroke:var(--warn);opacity:.5}
-  .hero.s-err .node-b{stroke:var(--err)}
-  .intro{display:flex;gap:var(--sp-4);align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-4) var(--sp-5);margin-bottom:var(--sp-4)}
-  .intro .big{font-size:var(--f-lg);font-weight:700;margin-bottom:2px}
-  .intro .prep{color:var(--mut);font-size:var(--f-sm);margin-top:var(--sp-2)}
-  @keyframes flow{to{stroke-dashoffset:-18}}
-  @keyframes home{0%{offset-distance:0;opacity:0}12%{opacity:.95}92%{opacity:.95}100%{offset-distance:100%;opacity:0}}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  @keyframes tick{0%{transform:scale(1)}50%{transform:scale(1.18)}100%{transform:scale(1)}}
-  @keyframes ripple{from{opacity:.6;width:54px;height:54px}to{opacity:0;width:150px;height:150px}}
-  @keyframes pop{0%{transform:scale(.97);opacity:.5}100%{transform:scale(1);opacity:1}}
-  .cele .big{animation:pop .5s ease}
-  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-  @media (max-width:560px){
-    header{flex-wrap:wrap} main{padding:var(--sp-4)}
-    .two,.stats{grid-template-columns:1fr}
-    .chan{width:100%;max-width:240px} .intro{flex-direction:column;align-items:flex-start}
-    .stat .n{font-size:18px;word-break:break-all}
-    .step-body>.inner{padding-left:18px}
-  }
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#ECF0EC,#0E1614);
+  --card:light-dark(#FFFFFF,#16211E);
+  --sunk:light-dark(#F4F7F4,#101A17);
+  --ink:light-dark(#16221E,#E8EFEB);
+  --mut:light-dark(#4F5E57,#A3B4AC);
+  --line:light-dark(#D0D9D2,#2B3B35);
+  --edge:light-dark(#7C8C84,#6F8279);
+  --acc:light-dark(#0B6B57,#7FE0C3);
+  --acc-ink:light-dark(#FFFFFF,#06241C);
+  --acc-wash:light-dark(#DDEFE8,#17342C);
+  --lamp:light-dark(#EFA02F,#FFC766);
+  --err:light-dark(#AC2F27,#FF9A8D);
+  --err-wash:light-dark(#FBE7E4,#38201D);
+  --wait:light-dark(#7D5200,#F2C46D);
+  --wait-wash:light-dark(#FBF0D9,#332A17);
+  --sky1:light-dark(#DCE8EA,#14242A);
+  --sky2:light-dark(#F6EBD8,#1D2E2A);
+  --hill1:light-dark(#C3D3C8,#1C2E28);
+  --hill2:light-dark(#A9C0B2,#243A32);
+  --wall:light-dark(#FFFFFF,#31473F);
+  --roof:light-dark(#3E5950,#5E8073);
+  --scr:light-dark(#24382F,#0E1715);
+  --dash:light-dark(#64756C,#84978E);
+  --r:14px;
+  --ui:"Segoe UI Variable Text","Segoe UI","Microsoft JhengHei UI","PingFang TC","Noto Sans TC",system-ui,sans-serif;
+  --disp:"Segoe UI Variable Display","Segoe UI","Microsoft JhengHei UI","PingFang TC","Noto Sans TC",system-ui,sans-serif;
+  --mono:"Cascadia Mono",Consolas,Menlo,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:16px/1.65 var(--ui);background:var(--bg);color:var(--ink);line-break:strict}
+h1,h2,h3{font-family:var(--disp);line-height:1.3;margin:0;text-wrap:balance}
+h1{font-size:32px;letter-spacing:-.01em}
+h2{font-size:22px}
+h3{font-size:17px}
+p{margin:0}
+a{color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:6px}
+.mut{color:var(--mut)}
+.small{font-size:14px}
+code{font-family:var(--mono);font-size:.93em}
+:empty:is(div,p,span[role]){display:none}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.stack{display:grid;gap:14px;align-content:start}
+.stack>*{min-width:0}
+
+/* 頁首 */
+header{display:flex;align-items:center;gap:20px;padding:14px 24px;max-width:1080px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:9px;font:700 19px var(--disp)}
+.brand svg{width:26px;height:26px}
+nav{margin-left:auto;display:flex;gap:4px}
+nav button{font:inherit;font-size:15px;background:none;border:0;color:var(--mut);padding:8px 14px;border-radius:999px;cursor:pointer}
+nav button:hover{color:var(--ink);background:var(--card)}
+nav button[aria-current=page]{color:var(--ink);background:var(--card);font-weight:700}
+main{max-width:1080px;margin:0 auto;padding:4px 24px 64px}
+
+/* 按鈕與表單 */
+.btn{font:700 16px/1.3 var(--ui);padding:12px 22px;border-radius:10px;border:1px solid transparent;background:var(--acc);color:var(--acc-ink);cursor:pointer;transition:transform .12s,background-color .15s,color .15s}
+.btn:hover{background:color-mix(in oklab,var(--acc),var(--ink) 14%)}
+.btn:active{transform:scale(.98)}
+.btn.sec{background:transparent;color:var(--ink);border-color:var(--edge)}
+.btn.sec:hover{background:var(--sunk)}
+.btn.sm{font-size:13px;padding:7px 13px;border-radius:8px}
+.btn[disabled]{background:var(--sunk);color:var(--mut);border-color:var(--line);cursor:not-allowed}
+[aria-busy=true]{cursor:progress}
+.btn[aria-busy=true]::before{content:"";display:inline-block;width:.8em;height:.8em;margin-right:.55em;vertical-align:-.08em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+.link{font:inherit;background:none;border:0;padding:4px 0;color:var(--acc);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.acts{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.f{display:grid;gap:5px;align-content:start}
+.f>label{font-weight:700;font-size:15px}
+.f small{font-size:14px;color:var(--mut)}
+input[type=text],input[type=number],input[type=time],textarea{font:16px var(--ui);width:100%;padding:11px 12px;color:var(--ink);background:var(--sunk);border:1px solid var(--edge);border-radius:9px}
+textarea{font:14px/1.55 var(--mono);min-height:260px;resize:vertical}
+input[aria-invalid=true]{border-color:var(--err);border-width:2px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}
+legend{font-weight:700;font-size:15px;padding:0;margin-bottom:6px}
+.opt{display:grid;grid-template-columns:auto 1fr;gap:2px 11px;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;cursor:pointer}
+.opt input{margin:5px 0 0;accent-color:var(--acc);width:17px;height:17px}
+.opt span{color:var(--mut);font-size:13px;grid-column:2}
+.opt:has(:checked){border-color:var(--acc);background:var(--acc-wash)}
+.opt:has(:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
+.opt :focus-visible{outline:0}
+
+/* 訊息 */
+.note{padding:13px 16px;border-radius:10px;background:var(--sunk);font-size:15px}
+.note.ok{background:var(--acc-wash)}
+.note.err{background:var(--err-wash)}
+.note.wait{background:var(--wait-wash)}
+.note b{font-weight:700}
+.note>*+*{margin-top:6px}
+details>summary{cursor:pointer;color:var(--mut);font-size:15px;padding:4px 0}
+details>summary:hover{color:var(--ink)}
+details[open]>summary{margin-bottom:8px}
+.raw{font:13px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:240px;overflow:auto;padding:12px;background:var(--sunk);border-radius:8px}
+.code{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start;background:light-dark(#1A2723,#0A110F);color:#DCEBE4;border-radius:10px;padding:13px 13px 13px 16px}
+.code pre{margin:0;font:14px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:190px;overflow:auto}
+.code .btn{background:#DCEBE4;color:#12201B}
+.code .btn:hover{background:#fff}
+
+/* 場景：這台電腦 ── 線路 ── 你的 Mac */
+.scene{position:relative;border-radius:var(--r);overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2))}
+.scene svg{display:block;width:100%;height:auto}
+.scene .h1{fill:var(--hill1)}.scene .h2{fill:var(--hill2)}
+.scene .wall{fill:var(--wall)}.scene .roof{fill:var(--roof)}
+.scene .scr{fill:var(--scr);transition:fill .2s}
+.scene .win{fill:var(--roof);transition:fill .15s}
+.scene .halo{fill:url(#glow);opacity:0;transform-box:fill-box;transform-origin:center;transition:opacity .15s}
+.scene .base{fill:none;stroke:var(--dash);stroke-width:2.5;stroke-dasharray:1 9;stroke-linecap:round}
+.scene .fence{fill:var(--hill2);stroke:var(--dash);stroke-width:1.5;display:none}
+.scene .wire{fill:none;stroke:var(--acc);stroke-width:4;stroke-linecap:round;stroke-dasharray:var(--p,0) 200;opacity:var(--o,0);transition:stroke-dasharray .5s cubic-bezier(.45,0,.2,1),stroke .2s,opacity .2s}
+.scene .head,.scene .orb,.scene .pk{offset-path:path("M196 150C360 42 600 42 764 150");offset-rotate:0deg;opacity:0}
+.scene .head{offset-distance:calc(var(--h,0)*1%);transition:offset-distance .5s cubic-bezier(.45,0,.2,1),opacity .2s}
+.scene .head circle{fill:var(--acc)}
+.scene .head .ring{fill:none;stroke:var(--acc);stroke-width:2;transform-box:fill-box;transform-origin:center}
+.scene .head .x{stroke:var(--card);stroke-width:3;stroke-linecap:round;opacity:0}
+.scene :is(.orb,.pk){fill:var(--lamp);stroke:var(--roof);stroke-width:1.5}
+.scene[data-soft]{--err:var(--wait)}
+.scene[data-s=try] .head{opacity:1}
+.scene[data-s=try] .ring{animation:ring 1.5s ease-out infinite}
+.scene[data-s=fail] .wire{stroke:var(--err)}
+.scene:is([data-s=fail],[data-s=shut]) .head circle{fill:var(--err)}
+.scene:is([data-s=fail],[data-s=shut]) :is(.head,.x){opacity:1}
+.scene:is([data-s=fail],[data-s=shut]) .ring{opacity:0}
+.scene:is([data-s=on],[data-s=live]) .win{fill:var(--lamp)}
+.scene:is([data-s=on],[data-s=live]) .halo{opacity:.75}
+.scene:is([data-s=on],[data-s=live]) .scr{fill:var(--acc)}
+/* 有人在：光停在這台電腦旁邊，不來回跑，以免看起來像在傳檔 */
+.scene[data-s=live] .orb{opacity:1;offset-distance:5%}
+/* 點燈：線先到 Mac，窗才亮，光再走回來，這台的螢幕最後亮。起點寫死，剛出現的場景也會完整演一次 */
+.scene.lit .wire{animation:draw .7s cubic-bezier(.45,0,.2,1) both}
+.scene.lit .ring{opacity:0}
+.scene.lit .head{animation:arrive .86s both}
+.scene.lit .win{animation:lampon .28s .72s backwards}
+.scene.lit .halo{animation:glow .5s .72s cubic-bezier(.16,1,.3,1) backwards}
+.scene.lit .orb{animation:back .65s 1s cubic-bezier(.45,0,.2,1) both}
+.scene.lit .scr{animation:scron .2s 1.65s backwards}
+.scene.in .orb{animation:in .9s cubic-bezier(.45,0,.2,1) both}
+.scene.lit.in .orb{animation-delay:1s}
+.scene.bye .orb{animation:bye .75s cubic-bezier(.45,0,.2,1) both}
+.scene.still *{transition:none!important}
+@keyframes ring{from{transform:scale(.6);opacity:.9}to{transform:scale(2.3);opacity:0}}
+@keyframes draw{from{stroke-dasharray:var(--p0,0) 200;opacity:1}}
+@keyframes arrive{0%{offset-distance:calc(var(--p0,0)*1%);opacity:1;scale:1;animation-timing-function:cubic-bezier(.45,0,.2,1)}82%{offset-distance:100%;opacity:1;scale:1}100%{offset-distance:100%;opacity:0;scale:0}}
+@keyframes lampon{from{fill:var(--roof)}}
+@keyframes glow{from{opacity:0;transform:scale(.6)}}
+@keyframes scron{from{fill:var(--scr)}}
+@keyframes back{0%{offset-distance:100%;opacity:0}8%,90%{opacity:1}100%{offset-distance:0%;opacity:0}}
+@keyframes in{0%{offset-distance:100%;opacity:0}8%{opacity:1}100%{offset-distance:5%;opacity:1}}
+@keyframes bye{0%{offset-distance:5%;opacity:1}85%{opacity:1}100%{offset-distance:100%;opacity:0}}
+@keyframes carry{0%{offset-distance:1%;opacity:0}12%,86%{opacity:1}100%{offset-distance:99%;opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ends{position:relative;height:0;font-size:13px;font-weight:700}
+.ends span{position:absolute;bottom:10px;left:15.6%;transform:translateX(-50%);white-space:nowrap}
+.ends span+span{left:84.6%}
+.stages{list-style:none;margin:0;padding:14px 18px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--card)}
+.stages li{display:grid;grid-template-columns:22px 1fr;gap:0 8px;align-items:center;font-size:15px;color:var(--mut)}
+.stages .dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--edge);display:grid;place-items:center;font:700 13px/1 var(--ui);transition:background-color .3s,border-color .3s}
+.stages li[data-v=ok]{color:var(--ink)}
+.stages li[data-v=ok] .dot{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.stages li[data-v=now]{color:var(--ink);font-weight:700}
+.stages li[data-v=now] .dot{border-color:var(--acc);border-right-color:transparent;animation:spin .9s linear infinite}
+.stages li[data-v=bad]{color:var(--err);font-weight:700}
+.stages li[data-v=bad] .dot{background:var(--err);border-color:var(--err);color:var(--card)}
+
+/* 開場故事 */
+.hello{display:grid;gap:36px}
+.hello .lead{display:grid;gap:10px;max-width:46em}
+.scene .ask{fill:none;stroke:var(--err);stroke-width:3;stroke-linecap:round;stroke-dasharray:0 200;opacity:0}
+.scene .q{fill:var(--err);font:700 34px var(--disp);opacity:0}
+#story .fence{display:block;transition:opacity .3s}
+#story:is([data-beat="2"],[data-beat="3"]) .fence{opacity:.35}
+.scene[data-beat="1"] .ask{animation:ask 1.2s ease-in-out forwards}
+.scene[data-beat="1"] .q{animation:q 1.2s ease-in-out forwards}
+.scene:is([data-beat="2"],[data-beat="3"]){--p:100;--o:1}
+.scene:is([data-beat="2"],[data-beat="3"]) .win{fill:var(--lamp)}
+.scene:is([data-beat="2"],[data-beat="3"]) .halo{opacity:.75}
+.scene[data-beat="2"] .wire{animation:draw .7s cubic-bezier(.45,0,.2,1) both}
+.scene[data-beat="2"] .win{animation:lampon .28s .72s backwards}
+.scene[data-beat="2"] .halo{animation:glow .5s .72s backwards}
+/* 由 Mac 先過來，檔案才跟著過去 */
+.scene[data-beat="3"] .scr{fill:var(--acc);transition-delay:.65s}
+.scene[data-beat="3"] .orb{animation:in .7s cubic-bezier(.45,0,.2,1) both;opacity:1}
+.scene[data-beat="3"] .pk{animation:carry 1.2s .85s ease-in-out both}
+.scene[data-beat="3"] .pk.b{animation-delay:1.15s}
+@keyframes ask{0%{stroke-dasharray:0 200;opacity:1}55%,80%{stroke-dasharray:91 200;opacity:1}100%{stroke-dasharray:91 200;opacity:0}}
+@keyframes q{0%,50%{opacity:0}60%,82%{opacity:1}100%{opacity:0}}
+.beats{list-style:none;counter-reset:b;margin:0;padding:16px 18px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;background:var(--card)}
+.beats li{border-top:3px solid var(--line);padding-top:10px;transition:border-color .4s;font-size:15px}
+.beats li[data-on]{border-color:var(--acc)}
+.beats b{display:block}
+.needs{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.needs li{padding-left:18px;border-left:3px solid var(--line)}
+
+/* 精靈 */
+.wiz{display:grid;grid-template-columns:236px minmax(0,1fr);gap:32px;align-items:start}
+.rail{position:sticky;top:16px}
+.rail ol{list-style:none;margin:0;padding:0}
+.rail button{font:inherit;text-align:left;width:100%;display:grid;grid-template-columns:28px 1fr;gap:0 11px;padding:9px 10px;border:0;border-radius:10px;background:none;color:var(--ink);cursor:pointer}
+.rail button:hover:not([disabled]){background:var(--card)}
+.rail button[disabled]{color:var(--mut);cursor:not-allowed}
+.rail button[aria-current=step]{background:var(--card);font-weight:700}
+.rail .n{width:26px;height:26px;border-radius:50%;border:2px solid var(--edge);display:grid;place-items:center;font:700 13px/1 var(--ui);grid-row:span 2}
+.rail [aria-current=step] .n{border-color:var(--acc);color:var(--acc)}
+.rail .done .n{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.rail .said .n{border-style:dashed}
+.rail small{grid-column:2;color:var(--mut);font-weight:400;font-size:13px}
+.step{background:var(--card);border-radius:var(--r);padding:28px 32px;display:grid;gap:20px}
+.step>*{min-width:0}
+.where{justify-self:start;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;padding:5px 12px 5px 9px;border-radius:999px;background:var(--acc-wash)}
+.where.mac{background:var(--wait-wash)}
+.where.net{background:light-dark(#E2E8F4,#232C3D)}
+.where svg{width:18px;height:18px}
+.why{color:var(--mut);max-width:44em}
+.todo{margin:0;padding:0;list-style:none;counter-reset:t;display:grid;gap:18px}
+.todo>li{counter-increment:t;display:grid;grid-template-columns:26px minmax(0,1fr);gap:6px 10px}
+.todo>li::before{content:counter(t);font:700 15px/1.7 var(--disp);color:var(--acc)}
+.todo>li>*{grid-column:2}
+.todo>li>:first-child{grid-row:1}
+.foot .next{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;justify-content:flex-end}
+.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:20px}
+.qa{display:grid;gap:12px;margin:0;font-size:15px}
+.qa dt{font-weight:700}.qa dd{margin:0;color:var(--mut)}
+/* 指紋：兩排往中間扣合，停在第一個不同的地方 */
+.fp{display:flex;flex-wrap:wrap;gap:12px 10px;font:700 17px/1.5 var(--mono);margin:0;padding:0;list-style:none}
+.fp li{display:grid;justify-items:center}
+.fp span{padding:0 6px;border-radius:5px;min-width:2.9em;text-align:center}
+.fp .me{min-height:1.5em;color:var(--mut)}
+.fp .y span{background:var(--acc-wash);color:var(--ink)}
+.fp .y .me{animation:snap .28s ease-out calc(var(--i)*40ms) backwards}
+.fp .n span{background:var(--err-wash);color:var(--err)}
+.fp .n{animation:mark .15s linear calc(var(--i)*40ms) backwards;outline:2px solid var(--err);outline-offset:2px;border-radius:5px}
+@keyframes snap{from{transform:translateY(-6px);background:transparent}}
+@keyframes mark{from{outline-color:transparent;opacity:.4}}
+.late{animation:fade .15s calc(var(--n,0)*40ms + .12s) backwards}
+#story.halt *{animation:none!important}
+/* 路由器過門：沒有規則時被擋下，加了規則才進得去 */
+.gate{border-radius:12px;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2))}
+.gate svg{display:block;width:100%;height:auto}
+.gate p{padding:10px 16px;background:var(--sunk);font-size:15px}
+.gate .roof{fill:var(--roof)}.gate .wall{fill:var(--wall)}.gate .scr{fill:var(--acc)}
+.gate .win{fill:var(--lamp)}.gate .fence{fill:var(--hill2);stroke:var(--dash);stroke-width:1.5}
+.gate .hole{fill:var(--sky2)}.gate .door{fill:var(--acc);transform:translateY(-38px)}
+.gate .rule{fill:var(--card);stroke:var(--acc);stroke-width:2}
+.gate text{font:700 15px var(--ui);fill:var(--ink);text-anchor:middle}
+.gate .lane{stroke:var(--dash);stroke-width:2.5;stroke-dasharray:1 9;stroke-linecap:round;fill:none}
+.gate .ball{fill:var(--acc);stroke:var(--card);stroke-width:2;transform:translateX(440px)}
+.gate[data-r=demo] .ball{animation:g-ball 2.6s both}
+.gate[data-r=demo] .door{animation:g-door 2.6s both}
+.gate[data-r=demo] .win{animation:g-win 2.6s step-end both}
+.gate[data-r=demo] .card2{animation:g-rule 2.6s both}
+.gate[data-r=fail] .ball{fill:var(--err);transform:translateX(188px);animation:g-stop .5s cubic-bezier(.4,0,1,1)}
+.gate[data-r=fail] .door{fill:var(--err);transform:none}
+.gate[data-r=fail] .win{fill:var(--roof)}.gate[data-r=fail] .card2{display:none}
+.gate[data-r=ok] .ball{animation:g-go .9s cubic-bezier(.45,0,.2,1)}
+.gate[data-r=ok] .win{animation:lampon .28s .85s backwards}
+@keyframes g-ball{0%{transform:translateX(0)}23%{transform:translateX(200px);animation-timing-function:ease-out}29%,68%{transform:translateX(188px);animation-timing-function:cubic-bezier(.45,0,.2,1)}91%,100%{transform:translateX(440px)}}
+@keyframes g-door{0%,56%{fill:var(--err);transform:none}66%,100%{fill:var(--acc);transform:translateY(-38px)}}
+@keyframes g-win{0%{fill:var(--roof)}91%,100%{fill:var(--lamp)}}
+@keyframes g-rule{0%,44%{opacity:0;transform:translateY(-22px)}54%,100%{opacity:1;transform:none}}
+@keyframes g-stop{from{transform:translateX(0);fill:var(--acc)}}
+@keyframes g-go{from{transform:translateX(0)}}
+
+.gate[data-r=lost] .ball{transform:none;fill:var(--err)}
+.gate[data-r=past] .ball{fill:var(--err);animation:g-go .9s cubic-bezier(.45,0,.2,1)}
+.gate:is([data-r=lost],[data-r=past]) .win{fill:var(--roof)}
+.gate[data-r=lost] :is(.card2,.door){opacity:.35}
+
+/* Mac 哪幾天來過：一天一扇窗 */
+.visit{gap:16px}
+.visit .big{font:700 22px/1.35 var(--disp);margin-top:2px}
+.visit.wait{background:var(--wait-wash)}
+.days{display:grid;grid-template-columns:repeat(14,minmax(0,34px));gap:6px;margin:0;padding:0;list-style:none}
+.days li{aspect-ratio:1;border-radius:5px;border:1.5px solid var(--edge);background:var(--sunk)}
+.days li[data-v=yes]{border-color:var(--roof);background:linear-gradient(var(--roof),var(--roof)) center/1.5px 100% no-repeat,linear-gradient(var(--roof),var(--roof)) center/100% 1.5px no-repeat,var(--lamp)}
+.days li[data-v=na]{border-style:dashed;background:none}
+.ends2{display:flex;justify-content:space-between;max-width:calc(14*34px + 13*6px);font-size:13px;color:var(--mut);margin-top:6px}
+/* 說明 */
+.how{border-radius:var(--r);overflow:hidden;background:var(--card)}
+.how .scene{border-radius:0}
+.how ol{list-style:none;margin:0;padding:24px;display:grid;grid-template-columns:repeat(4,1fr);gap:24px;font-size:15px}
+.how b{display:block;font-size:17px;margin-bottom:4px}
+.how dl{margin:0}.how dt{color:var(--mut);font-size:13px;margin-top:8px}.how dd{margin:0}
+#s-target dd:last-child{font-family:var(--ui)}
+.faq{gap:0}.faq h3{margin:22px 0 4px}
+.ask1{border-top:1px solid var(--line)}
+h3+.ask1{border-top:0}
+.ask1>summary{min-height:44px;padding:10px 0;color:var(--ink);font-weight:700}
+.ask1>div{padding:0 0 16px;max-width:46em}
+.ask1 .acts{margin-top:10px}
+
+/* 儀表板 */
+.dash{display:grid;gap:18px}
+.now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 28px;align-items:center;padding:6px 2px 0}
+.now p{color:var(--mut);margin-top:4px;max-width:53em;text-wrap:pretty}
+#d-sub{min-height:3.3em}
+.step .ends span{bottom:4px}
+.step .scene{border:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 32px}
+.card{background:var(--card);border-radius:var(--r);padding:24px;display:grid;gap:14px;align-content:start}
+.line{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:space-between;padding:14px 20px;border-radius:12px;background:var(--card)}
+.line p{flex:1 1 20em}
+.line.wait{background:var(--wait-wash)}
+details.card>summary{font-weight:700;color:var(--ink);font-size:15px;margin:-20px -24px;padding:16px 24px}
+details.card:not([open]){gap:0}
+details.card[open]>summary{margin-bottom:-10px}
+.kv{display:grid;gap:0;margin:0}
+.kv>div{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.kv>div:first-child{border-top:0}
+.kv dt{color:var(--mut);font-size:15px}.kv dd{margin:0;font:700 16px var(--mono);overflow-wrap:anywhere}
+.sw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center}
+.sw p{font-size:13px;color:var(--mut);grid-column:1}
+.sw [role=switch]{grid-column:2;grid-row:1/span 2;width:52px;height:30px;border-radius:999px;border:2px solid var(--edge);background:var(--sunk);position:relative;cursor:pointer;transition:background-color .2s,border-color .2s}
+.sw [role=switch]::after{content:"";position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:50%;background:var(--edge);transition:transform .2s,background-color .2s}
+.sw [role=switch][aria-checked=true]{background:var(--acc);border-color:var(--acc)}
+.sw [role=switch][aria-checked=true]::after{transform:translateX(22px);background:var(--acc-ink)}
+.log{list-style:none;margin:0;padding:0;font-size:15px}
+.log li{display:grid;grid-template-columns:7.6em minmax(0,1fr);gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+.log li:first-child{border-top:0}
+.log time{color:var(--mut);font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--line)}
+thead th{border-top:0;color:var(--mut);font-weight:700;font-size:13px}
+tbody th{font-weight:700;white-space:nowrap}
+.page{display:grid;gap:18px}
+.page>.card{gap:18px}
+
+main{view-transition-name:main}
+::view-transition-old(root){display:none}
+::view-transition-new(root){animation:none}
+::view-transition-group(main){animation-duration:.16s}
+::view-transition-old(main){animation:fade .07s linear reverse both;height:auto}
+::view-transition-new(main){animation:fade .16s .06s linear both;height:auto}
+@keyframes fade{from{opacity:0}}
+@media (max-width:860px){
+  .wiz{grid-template-columns:1fr;gap:16px}
+  .rail{position:static}
+  .rail ol{display:flex;gap:6px}
+  .rail button{grid-template-columns:auto;padding:6px}
+  .rail li button>:not(.n){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .rail button{position:relative}
+  .rail .n{width:32px;height:32px}
+  .cols{grid-template-columns:1fr}
+  .how ol{grid-template-columns:1fr 1fr}
+  .now{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  header,main{padding-left:16px;padding-right:16px}
+  header{gap:8px}nav button{padding:8px 10px}
+  h1{font-size:25px}
+  .stages{grid-template-columns:1fr 1fr}
+  .gate text{font-size:26px}
+  .scene .wire{stroke-width:9}.scene .base{stroke-width:5;stroke-dasharray:1 16}.scene .ask{stroke-width:7}
+  .scene :is(.head,.orb,.pk){scale:1.6}
+  .beats{grid-template-columns:1fr;gap:10px}
+  .step{padding:22px 18px}
+  .ends{height:auto;display:flex;justify-content:space-between;padding:6px 16px 0;background:var(--card)}
+  .ends span,.ends span+span{position:static;transform:none}
+  #d-sub{min-height:0}
+  .kv>div{grid-template-columns:4.4em minmax(0,1fr) auto}
+  .log li{grid-template-columns:1fr;gap:0}
+  .how ol{grid-template-columns:1fr}
+  .days{gap:4px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after,::view-transition-old(*),::view-transition-new(*),::view-transition-group(*){animation:none!important;transition:none!important}
+  .scene[data-beat="3"] .orb{offset-distance:5%}
+  .scene[data-beat="3"] .pk{opacity:1;offset-distance:40%}
+  .scene[data-beat="3"] .pk.b{offset-distance:65%}
+}
+@media (forced-colors:active){
+  .stages .dot,.rail .n,.sw [role=switch]::after{forced-color-adjust:none}
+  .note,.card,.line,.step{border:1px solid}
+  .btn:not(.sec){border-width:3px}
+  .days li{forced-color-adjust:none}
+  nav button[aria-current],.rail [aria-current]{text-decoration:underline;text-underline-offset:4px}
+}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <radialGradient id="glow"><stop offset=".2" stop-color="var(--lamp)" stop-opacity=".75"/><stop offset="1" stop-color="var(--lamp)" stop-opacity="0"/></radialGradient>
+  <symbol id="i-pc" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM2 19h20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-net" viewBox="0 0 24 24"><path d="M3 13h18v7H3zM7 16.5h.01M11 16.5h.01M8 13V6M16 13V6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-mac" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M6 9.5V20h12V9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+</svg>
+
 <header>
-  <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path class="tail" d="M20 6 C 11 6, 7 11, 10 15"/><circle class="dot" cx="9.6" cy="16" r="3"/></svg>
-  <div class="brand"><b>Wisp</b><span>把資料悄悄送回家的安全通道</span></div>
-  <div class="pill s-off" id="pill" role="status" aria-live="polite"><span class="ic" id="pill-ic" aria-hidden="true">○</span><span id="pill-tx">載入中…</span></div>
-  <button class="adv-link" id="adv-toggle" aria-expanded="false">進階 ▾</button>
+  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5C11 5 6 10 10 15" stroke="var(--acc)" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="9.6" cy="16.5" r="3.6" fill="var(--acc)"/></svg>Wisp</div>
+  <nav aria-label="主選單">
+    <button data-view="home" aria-current="page">首頁</button>
+    <button data-view="settings">設定</button>
+    <button data-view="help">說明</button>
+  </nav>
 </header>
-<div class="banner hide" id="banner" role="status" aria-live="polite">
-  <span>下一步：<span class="k" id="banner-tx">—</span></span>
-  <button class="btn sm" id="banner-go">前往</button>
-</div>
-<span class="sr" id="sr-live" aria-live="polite"></span>
+<div class="sr" id="live" aria-live="polite"></div>
 
 <main>
-  <section id="view-setup">
-    <div class="row hide" id="setup-back" style="margin:0 0 var(--sp-4)"><button class="btn ghost sm" onclick="backToDash()">← 返回儀表板（已連線）</button></div>
-    <div class="intro" id="intro">
-      <svg class="chan" viewBox="0 0 240 64" aria-hidden="true">
-        <path class="line" d="M18 46 C 84 10,156 10,222 46"/>
-        <circle class="node node-a" cx="18" cy="46" r="5"/>
-        <circle class="node node-b" cx="222" cy="46" r="5"/>
-        <text class="lbl" x="18" y="60" text-anchor="middle">這台</text>
-        <text class="lbl" x="222" y="60" text-anchor="middle">家</text>
-      </svg>
-      <div>
-        <div class="big">尚未鋪好回家的路</div>
-        <div class="hint">Wisp 會在這台電腦與你家的 Mac 之間，鋪一條偽裝成一般網頁瀏覽的加密通道，讓資料安靜地備份回家。照下面步驟走即可。</div>
-        <div class="prep">開始前請準備：① 一台有固定 IP／網域的 Mac ② 該網域的 TLS 憑證 ③ Mac 版 lrssh 執行檔。</div>
-      </div>
-    </div>
-    <ol class="stepper" id="stepper">
-      <li class="step" data-step="config">
-        <button class="step-head" type="button" aria-expanded="false" aria-controls="body-config"><span class="num" aria-hidden="true">1</span><span class="st-title">設定連線目標</span><span class="st-tag"></span></button>
-        <div class="step-body" id="body-config"><div class="inner">
-          <div class="hint">填寫有固定 IP 的 B 端（Mac）資訊。金鑰與主機記錄路徑會自動設定，你不用碰。</div>
-          <div class="two">
-            <div><label for="f-host">B 端網域或 IP</label><input type="text" id="f-host" placeholder="mac.example.com"></div>
-            <div><label for="f-user">B 端登入帳號</label><input type="text" id="f-user" placeholder="user"></div>
-          </div>
-          <label for="f-wss">WSS 網址（偽裝成 HTTPS；留空則直連 SSH）</label>
-          <input type="text" id="f-wss" placeholder="wss://mac.example.com/tunnel">
-          <div class="two">
-            <div><label for="f-remote">B 端對外埠（反向）</label><input type="number" id="f-remote" value="7022"></div>
-            <div><label for="f-local">接回本機的埠</label><input type="number" id="f-local" value="22"></div>
-          </div>
-          <div class="row"><button class="btn" id="b-config" onclick="saveSetup()">儲存並繼續</button><span class="msg" id="m-config"></span></div>
-        </div></div>
-      </li>
+<div class="note err" id="oops" role="alert" hidden></div>
+<section id="v-off" class="dash" hidden><div class="now" role="alert"><div><h1>這個視窗和 Wisp 斷開了</h1><p>Wisp 可能已經關閉，那樣 Mac 就進不來。請關掉這個視窗，再打開 Wisp 看目前的狀態。</p></div></div><div data-scene></div></section>
 
-      <li class="step" data-step="key">
-        <button class="step-head" type="button" aria-expanded="false" aria-controls="body-key"><span class="num" aria-hidden="true">2</span><span class="st-title">產生這台電腦的身分金鑰</span><span class="st-tag"></span></button>
-        <div class="step-body" id="body-key"><div class="inner">
-          <div class="hint">金鑰私密部分會以你的 Windows 帳號加密保存，只有這台電腦能用。</div>
-          <div class="row"><button class="btn" id="b-key" onclick="doKeygen()">產生金鑰</button><span class="msg" id="m-key"></span></div>
-          <div id="key-out" class="hide">
-            <div class="hint" style="margin-top:var(--sp-3)">把下面這行加到 B 端帳號的授權清單（下一步指令會用到）：</div>
-            <div class="codewrap"><button class="btn ghost sm cpy" data-copy="#authline" aria-label="複製授權公鑰">複製</button><pre class="code" id="authline"></pre></div>
-          </div>
-        </div></div>
-      </li>
-
-      <li class="step" data-step="deployB">
-        <button class="step-head" type="button" aria-expanded="false" aria-controls="body-deployB"><span class="num" aria-hidden="true">3</span><span class="st-title">在 Mac（B 端）完成部署</span><span class="st-tag"></span></button>
-        <div class="step-body" id="body-deployB"><div class="inner">
-          <div class="hint">依你的設定自動產生指令，每段可一鍵複製。做完按「檢查 B 端」，介面會自動確認；若你確定已完成也可手動略過。</div>
-          <div id="deploy-steps"></div>
-          <div class="row"><button class="btn" id="b-checkb" onclick="checkB()">檢查 B 端是否就緒</button><button class="btn ghost sm" onclick="skipB()">我已完成，手動略過</button><span class="msg" id="m-b"></span></div>
-        </div></div>
-      </li>
-
-      <li class="step" data-step="pin">
-        <button class="step-head" type="button" aria-expanded="false" aria-controls="body-pin"><span class="num" aria-hidden="true">4</span><span class="st-title">核對 B 端身分</span><span class="st-tag"></span></button>
-        <div class="step-body" id="body-pin"><div class="inner">
-          <div class="hint">首次連線記住 B 的身分指紋，之後嚴格比對，防止被冒充。可在 Mac 執行 <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> 查看對方指紋，與下方核對一致。</div>
-          <div class="row"><button class="btn" id="b-pin" onclick="doPin()">記錄並顯示指紋</button><span class="msg" id="m-pin"></span></div>
-          <div class="codewrap hide" id="pin-wrap"><pre class="code" id="pin-out"></pre></div>
-        </div></div>
-      </li>
-
-      <li class="step" data-step="connect">
-        <button class="step-head" type="button" aria-expanded="false" aria-controls="body-connect"><span class="num" aria-hidden="true">5</span><span class="st-title">建立連線</span><span class="st-tag"></span></button>
-        <div class="step-body" id="body-connect"><div class="inner">
-          <div class="hint">一切就緒，建立反向通道。</div>
-          <div class="row"><button class="btn" id="b-conn" onclick="doConnect()">立即連線</button><span class="msg" id="m-conn"></span></div>
-        </div></div>
-      </li>
+<!-- 1. 第一次打開 -->
+<section id="v-hello" class="hello" hidden>
+  <div class="now">
+    <div><h1 tabindex="-1">讓你的 Mac 隨時能連進來，備份這台電腦的檔案</h1>
+    <p>Wisp 在你的兩台電腦之間，保持一條加密的線路。設定一次，之後不用管它。</p></div>
+    <div class="acts"><button class="btn" id="go-start">開始設定</button></div>
+  </div>
+  <div class="scene" id="story" role="img" aria-label="這台電腦主動連到你的 Mac，Mac 再順著線路過來拿檔案">
+    <div class="ends"><span>這台電腦</span><span>你的 Mac</span></div>
+    <ol class="beats">
+      <li><b>Mac 找不到這台電腦</b><span class="mut">它在路由器後面，外面看不到它。</span></li>
+      <li><b>所以由這台主動連過去</b><span class="mut">線路接通後一直保持，斷了會自己重接。</span></li>
+      <li><b>Mac 順著線路過來拿檔案</b><span class="mut">由 Mac 上的備份軟體進行，Wisp 只負責線路。</span></li>
     </ol>
-  </section>
+  </div>
+  <div class="acts" style="margin-top:-14px"><button class="link small" id="replay">再看一次</button></div>
+  <div class="cols">
+    <div class="stack"><h2>先準備好</h2>
+      <ul class="needs">
+        <li><b>兩台電腦的登入密碼</b><br><span class="mut">Windows 這邊要的是密碼，不是 PIN 碼。</span></li>
+        <li><b>路由器的管理權限</b><br><span class="mut">要在 Mac 那邊的路由器加一條規則。</span></li>
+        <li><b>這台電腦的系統管理員權限</b><br><span class="mut">只用一次，打開 Windows 內建的檔案存取服務。</span></li>
+        <li><b>Mac 上的備份軟體</b><br><span class="mut">要支援 SFTP，例如免費的 FreeFileSync。</span></li>
+      </ul></div>
+    <div class="stack"><h2>到 Mac 抄三樣東西</h2>
+      <ul class="needs">
+        <li><b>登入名稱</b><br><span class="mut">打開「終端機」，輸入 <code>whoami</code>。</span></li>
+        <li><b>外部 IP，或你的網域</b><br><span class="mut">用瀏覽器搜尋「我的 IP」。</span></li>
+        <li><b>內部 IP</b><br><span class="mut">在「系統設定 → 網路 → 詳細資訊」。</span></li>
+      </ul>
+      <p class="mut">總共六步，大約 20 分鐘。可以隨時關掉，下次會從停下的地方繼續。</p></div>
+  </div>
+</section>
 
-  <section id="view-dash" class="hide">
-    <div class="hero s-off" id="dash-big">
-      <svg class="chan" viewBox="0 0 240 64" aria-hidden="true">
-        <path class="line" d="M18 46 C 84 10,156 10,222 46"/>
-        <circle class="node node-a" cx="18" cy="46" r="5"/>
-        <circle class="node node-b" cx="222" cy="46" r="5"/>
-        <circle class="smoke" r="3.2"/>
-        <text class="lbl" x="18" y="60" text-anchor="middle">這台</text>
-        <text class="lbl" x="222" y="60" text-anchor="middle">家</text>
+<!-- 2. 設定精靈 -->
+<section id="v-wiz" class="wiz" hidden>
+  <div class="rail"><button class="link small" id="b-back" hidden>← 回首頁</button><ol id="rail" aria-label="設定步驟"></ol></div>
+  <div>
+  <article class="step" data-step="1">
+    <span class="where"><svg aria-hidden="true"><use href="#i-pc"/></svg>在這台電腦做</span>
+    <div class="stack"><h2 tabindex="-1">告訴 Wisp 你的 Mac 在哪裡</h2><p class="why">線路由這台電腦主動接過去，所以要先知道接到哪裡。</p></div>
+    <form id="form-target" class="stack" style="gap:20px" novalidate>
+      <div class="two">
+        <div class="f"><label for="f-host">Mac 的網址或 IP</label><input type="text" id="f-host" autocomplete="off" spellcheck="false" placeholder="mac.example.com" aria-describedby="h-f-host"><small id="h-f-host">從外面連得到的那個。在 Mac 上搜尋「我的 IP」看到的數字；有網域就填網域。</small></div>
+        <div class="f"><label for="f-user">你在 Mac 的登入名稱</label><input type="text" id="f-user" autocomplete="off" spellcheck="false" placeholder="amy" aria-describedby="h-f-user"><small id="h-f-user">在 Mac 的「終端機」輸入 <code>whoami</code>，照抄它顯示的字。</small></div>
+      </div>
+      <p class="note wait" id="w-host" role="status" hidden></p>
+      <details id="d-443"><summary>公司或學校的網路會擋？改走加密網頁連線（要有網域憑證檔）</summary>
+        <div class="stack">
+          <label class="opt"><input type="checkbox" id="f-tls"><b>改走 443 埠</b><span>外層和一般 https 網頁相同，多數網路會放行。Mac 要多裝一個程式，還要有這個網域的兩個 .pem 憑證檔。使用前請先確認那邊的網路規定允許。</span></label>
+        </div>
+      </details>
+      <details id="custom"><summary>自訂埠號（通常不用改）</summary>
+        <div class="two">
+          <div class="f" id="w-port"><label for="f-port">外部入口埠</label><input type="number" id="f-port" min="1" max="65535" placeholder="22" aria-describedby="h-f-port"><small id="h-f-port">改成別的數字可以減少陌生人來試密碼。</small></div>
+          <div class="f"><label for="f-remote">Mac 上的入口埠</label><input type="number" id="f-remote" min="1" max="65535" placeholder="7022" aria-describedby="h-f-remote"><small id="h-f-remote">Mac 連自己的這個埠，就會通到這台電腦。</small></div>
+          <div class="f"><label for="f-local">通到這台的哪個埠</label><input type="number" id="f-local" min="1" max="65535" placeholder="22" aria-describedby="h-f-local"><small id="h-f-local">22 是 Windows 的檔案存取服務。</small></div>
+          <div class="f" id="w-wss"><label for="f-wss">加密網頁網址</label><input type="text" id="f-wss" spellcheck="false" placeholder="自動帶入" aria-describedby="h-f-wss"><small id="h-f-wss">Mac 那邊改過路徑才需要填。</small></div>
+        </div>
+      </details>
+      <div class="note err" id="e-target" role="alert" hidden></div>
+      <div class="foot"><button type="button" class="btn sec" id="b-hello">上一步</button><button class="btn" id="b-target">儲存，下一步</button></div>
+    </form>
+  </article>
+
+  <article class="step" data-step="2">
+    <span class="where"><svg aria-hidden="true"><use href="#i-pc"/></svg>在這台電腦做</span>
+    <div class="stack"><h2 tabindex="-1">打開這台電腦的檔案存取服務</h2><p class="why">Mac 要透過它才拿得到檔案。這是 Windows 內建的功能（OpenSSH 伺服器），只是預設沒開。</p></div>
+    <div class="note ok" id="local-ok" hidden><b>✓ 已經打開了</b><p>服務有回應，可以到下一步。</p></div>
+    <ol class="todo" id="local-todo">
+      <li><p>在「開始」按鈕上按右鍵，選「終端機（系統管理員）」或「PowerShell（系統管理員）」。</p></li>
+      <li><p>貼上這段並按 Enter。安裝要幾分鐘，中途看起來沒動靜是正常的。</p><div class="code"><pre id="c-win"></pre><button class="btn sm" data-copy="c-win" aria-label="複製安裝指令">複製</button></div></li>
+      <li><p class="note wait">不用按任何東西。Wisp 每隔幾秒檢查一次，打開後這裡會變成打勾。</p></li>
+    </ol>
+    <details><summary>建議：只讓 Wisp 的線路進來</summary><div class="stack"><p class="small">Windows 安裝這個服務時，會順便讓同一個網路裡的其他電腦也能嘗試登入。用不到的話，在同一個視窗再貼這行把它關掉。Wisp 不受影響；如果你平常就會從別台電腦用 SSH 連這台，請不要關。</p><div class="code"><pre id="c-fw"></pre><button class="btn sm" data-copy="c-fw" aria-label="複製防火牆指令">複製</button></div></div></details>
+    <details><summary>卡住了？</summary><dl class="qa">
+      <dt>顯示「需要提升權限」</dt><dd>視窗不是以系統管理員開啟的。關掉它，從第 1 點重來。</dd>
+      <dt>公司電腦不給安裝</dt><dd>需要請管理這台電腦的人協助。沒有這個服務，Mac 連得進來也拿不到檔案。</dd>
+    </dl></details>
+    <div class="foot"><button class="btn sec" data-go="1">上一步</button><span class="next"><span class="small mut" id="r2">服務打開後才能繼續</span><button class="btn" data-go="3" id="n2" aria-describedby="r2">下一步</button></span></div>
+  </article>
+
+  <article class="step" data-step="3">
+    <span class="where mac"><svg aria-hidden="true"><use href="#i-mac"/></svg>到 Mac 前面做</span>
+    <div class="stack"><h2 tabindex="-1">讓 Mac 認得這台電腦</h2><p class="why">Wisp 幫這台電腦做了一把專用鑰匙。把它登記到 Mac 之後，不用存密碼就能接線路。這把鑰匙只能接線路，不能在 Mac 上執行任何東西。</p></div>
+    <ol class="todo">
+      <li><p>在 Mac 打開「系統設定 → 一般 → 共享」，開啟<b>「遠端登入」</b>，並確認 <b class="v-user"></b> 在允許的使用者裡。</p></li>
+      <li><p>把這段文字傳到 Mac，用通訊軟體或備忘錄都可以。裡面沒有密碼，被看到也沒關係。</p><div class="code"><pre id="c-mac"></pre><button class="btn sm" data-copy="c-mac" aria-label="複製授權指令">複製</button></div><p class="small mut">它做兩件事：登記這台電腦的鑰匙，然後顯示 Mac 的指紋。只會修改 SSH 的授權檔，並先留一份 .bak。</p></li>
+      <li><p>在 Mac 打開「終端機」，貼上並按 Enter。</p></li>
+      <li><p>最後會出現一行 <code>256 SHA256:</code> 開頭的字。用同樣的方式傳回這台電腦，第 5 步要用。</p></li>
+      <li class="only-wss"><p>從你下載 Wisp 的地方，下載檔名有 darwin 的版本（M 系列晶片選 arm64，Intel 選 amd64）並解壓。把 <code>domain.cert.pem</code> 和 <code>private.key.pem</code> 放進同一個資料夾（檔名不同的話先改成這樣），在那裡打開終端機執行。它會問 Mac 的密碼，<b>輸入時不會顯示任何字</b>。</p><div class="code"><pre id="c-inst"></pre><button class="btn sm" data-copy="c-inst" aria-label="複製安裝指令">複製</button></div></li>
+    </ol>
+    <details><summary>卡住了？</summary><dl class="qa">
+      <dt>顯示「遠端登入還沒開」</dt><dd>回到第 1 點。開啟後再貼一次同一段就好，重複貼不會有問題。</dd>
+      <dt>顯示「這不是某某的帳號」</dt><dd>要用第 1 步填的那個帳號登入 Mac。填錯的話，回第 1 步改。</dd>
+      <dt>Mac 會睡著嗎？</dt><dd>會。在「系統設定」的「能源」或「電池」關閉自動睡眠，否則睡著時線路會斷。</dd>
+    </dl></details>
+    <div class="foot"><button class="btn sec" data-go="2">上一步</button><button class="btn" data-go="4">在 Mac 做好了，下一步</button></div>
+  </article>
+
+  <article class="step" data-step="4">
+    <span class="where net"><svg aria-hidden="true"><use href="#i-net"/></svg>在 Mac 那邊的路由器做</span>
+    <div class="stack"><h2 tabindex="-1">讓外面連得到 Mac</h2><p class="why">路由器預設會擋下所有從外面來的連線。加一條規則，它才知道要把這一種轉給 Mac。</p></div>
+    <div class="gate" id="gate" data-r="demo">
+      <svg viewBox="0 0 640 164" aria-hidden="true">
+        <path class="lane" d="M92 92H552"/>
+        <rect class="roof" x="32" y="66" width="60" height="40" rx="4"/><rect class="scr" x="36" y="70" width="52" height="32"/><path class="roof" d="M24 107h76l4 6H20z"/>
+        <path class="fence" d="M300 18h36v112h-36z"/><path class="hole" d="M306 72h24v40h-24z"/><rect class="door" x="306" y="72" width="24" height="40" rx="3"/>
+        <path class="wall" d="M556 78h56v36h-56z"/><path class="roof" d="M548 80 584 50l36 30z"/><rect class="win" x="573" y="86" width="22" height="16"/>
+        <g class="card2"><rect class="rule" x="352" y="18" width="160" height="38" rx="8"/><text x="432" y="43" class="v-rule"></text></g>
+        <circle class="ball" cx="92" cy="92" r="9"/>
+        <text x="70" y="150">這台電腦</text><text x="318" y="150">路由器</text><text x="584" y="150">Mac</text>
       </svg>
-      <div class="hero-txt"><div class="big" id="dash-title" tabindex="-1">—</div><div class="sub" id="dash-sub"></div></div>
+      <p id="gate-t"></p>
     </div>
-    <div class="stats">
-      <div class="stat"><div class="n" id="d-sess">0</div><div class="l">使用中連線</div></div>
-      <div class="stat"><div class="n" id="d-target">—</div><div class="l">目標</div></div>
-      <div class="stat"><div class="n" id="d-trans">—</div><div class="l">傳輸方式</div></div>
-    </div>
-    <div class="card">
-      <h3>如何開始備份</h3>
-      <div class="hint" id="dash-backup">—</div>
-    </div>
-    <div class="row">
-      <button class="btn" onclick="ctl('start')">開始</button>
-      <button class="btn ghost" onclick="ctl('stop')">停止</button>
-      <button class="btn ghost" onclick="ctl('restart')">重啟</button>
-      <button class="btn ghost" onclick="rerun()">重新設定</button>
-      <span class="msg" id="m-ctl"></span>
-    </div>
-  </section>
+    <ol class="todo">
+      <li><p>打開路由器的設定頁，網址通常印在機身貼紙上。找到「連接埠轉送」，也可能叫 Port Forwarding 或虛擬伺服器。</p></li>
+      <li><p>新增一條規則：</p><dl class="kv"><div><dt>外部埠</dt><dd class="v-port"></dd></div><div><dt>內部埠</dt><dd class="v-inport"></dd></div><div><dt>內部 IP</dt><dd style="font-family:var(--ui)">Mac 的內部 IP。順便在路由器把它固定給 Mac，免得以後變動</dd></div><div><dt>協定</dt><dd>TCP</dd></div></dl></li>
+      <li><p>回到這台電腦檢查：</p><div class="acts"><button class="btn" id="b-mac">檢查連不連得到</button></div></li>
+    </ol>
+    <div id="mac-res"></div>
+    <p class="small mut only-direct">這會讓網路上的人也能嘗試登入 Mac，所以 Mac 的密碼請夠長。想減少陌生人來試，可以在第 1 步把外部入口埠改成別的數字。</p>
+    <div class="foot"><button class="btn sec" data-go="3">上一步</button><span class="next"><span class="small mut" id="r4">檢查通過後才能繼續</span><button class="btn" data-go="5" id="n4" aria-describedby="r4">下一步</button></span></div>
+  </article>
 
-  <details class="adv" id="adv">
-    <summary>進階：原始設定、開機自啟、日誌</summary>
-    <div class="card" style="margin-top:var(--sp-3)">
-      <h3>原始設定檔</h3>
-      <textarea id="cfg" spellcheck="false" aria-label="原始設定檔 JSON"></textarea>
-      <div class="row"><button class="btn sm" onclick="saveCfg()">儲存</button><button class="btn ghost sm" onclick="loadCfg()">重載</button><span class="msg" id="m-cfg"></span></div>
+  <article class="step" data-step="5">
+    <span class="where"><svg aria-hidden="true"><use href="#i-pc"/></svg>在這台電腦做</span>
+    <div class="stack"><h2 tabindex="-1" id="t5"></h2><p class="why" id="y5"></p></div>
+    <div id="pin-load" class="note wait" role="status" hidden>正在請 Mac 出示指紋…</div>
+    <div id="pin-err" role="alert"></div>
+    <div id="pin-box" class="stack" style="gap:18px" hidden>
+      <div class="f"><label for="f-fp">貼上剛才從 Mac 傳回來的那一行</label><input type="text" id="f-fp" autocomplete="off" spellcheck="false" placeholder="256 SHA256:…"></div>
+      <div class="stack" style="gap:6px"><p class="small mut" id="fp-cap"></p><ol class="fp" id="fp"></ol></div>
+      <div id="fp-res"></div>
+      <div class="acts"><button class="btn" id="b-trust" disabled>一樣，信任並接通</button><span class="small mut">不一樣就不要繼續。可能連到別台電腦，或有人假冒。</span></div>
+      <details id="eye"><summary>沒辦法把那一行傳過來？用眼睛比對</summary>
+        <div class="stack"><p class="small">用手機拍下 Mac 的畫面，和上面的指紋一組一組比，大小寫也要相同。</p>
+        <div class="acts"><button class="btn sec sm" id="b-eye">每一組都一樣，信任並接通</button><button class="btn sec sm" id="b-diff">有不一樣的</button></div></div>
+      </details>
+      <details><summary>找不到那一行？</summary><p class="small" style="margin-bottom:8px">在 Mac 的終端機執行這個，會再顯示一次。</p><div class="code"><pre id="c-fp"></pre><button class="btn sm" data-copy="c-fp" aria-label="複製指紋指令">複製</button></div></details>
     </div>
-    <div class="card">
-      <h3>開機自啟</h3>
-      <div class="row"><span class="hint">狀態：<span id="as-state">—</span></span>
-        <button class="btn sm" onclick="asInstall()">註冊（登入自啟）</button>
-        <button class="btn ghost sm" onclick="asUninstall()">移除</button><span class="msg" id="m-as"></span></div>
+    <div id="conn" class="stack" style="gap:18px" hidden>
+      <div data-scene></div>
+      <div id="conn-fix"></div>
+      <p class="mut num" id="conn-sub"></p>
+      <div class="acts" id="conn-act"><button class="btn" data-connect>再接通一次</button></div>
+      <div class="note stack" id="ask-auto" hidden><div class="sw"><b id="l-auto1">登入 Windows 後自動接通</b><p>建議打開。不然重開機之後，Mac 就進不來了。先把 Wisp 放在不會搬動的資料夾，搬走就失效。</p><button role="switch" data-auto aria-checked="false" aria-labelledby="l-auto1"></button></div><p class="small mut">電腦睡著時線路也會斷。要在半夜備份的話，請到 Windows 的「設定 → 系統 → 電源」把睡眠關掉。</p></div>
     </div>
-    <div class="card">
-      <h3>日誌 <button class="btn ghost sm" style="float:right" onclick="loadLogs()">更新</button></h3>
-      <pre class="log" id="logs" aria-label="執行日誌">—</pre>
-    </div>
+    <div class="foot"><button class="btn sec" data-go="4">上一步</button><span class="next"><span class="small mut" id="r5">接通後才能繼續</span><button class="btn" data-go="6" id="n5" aria-describedby="r5">下一步</button></span></div>
+  </article>
+
+  <article class="step" data-step="6">
+    <span class="where mac"><svg aria-hidden="true"><use href="#i-mac"/></svg>到 Mac 前面做</span>
+    <div class="stack"><h2 tabindex="-1">試著從 Mac 拿檔案</h2><p class="why">真的試過一次，才知道整條路走得通。</p></div>
+    <ol class="todo">
+      <li><p>在 Mac 的終端機執行。第一次會問要不要相信這台電腦，輸入 <code>yes</code>。</p><div class="code"><pre id="c-sftp"></pre><button class="btn sm" data-copy="c-sftp" aria-label="複製連線指令">複製</button></div></li>
+      <li><p>輸入這台 Windows 的<b>密碼，不是 PIN 碼</b>。用 Microsoft 帳號登入的話，就是那個帳號的密碼。</p></li>
+      <li><p>看到 <code>sftp&gt;</code> 之後輸入 <code>ls</code>，應該會列出這台電腦的資料夾。</p></li>
+    </ol>
+    <div data-scene></div>
+    <div class="note wait" id="visit" role="status"></div>
+    <details id="nofile"><summary>看不到檔案？</summary><dl class="qa">
+      <dt>Permission denied</dt><dd>密碼不對，或輸入了 PIN 碼。平常只用臉部或 PIN 登入的話，先到 Windows 設定確認帳號有密碼。</dd>
+      <dt>Connection refused</dt><dd>線路沒接通，或指令裡的埠是舊的。回上一步看狀態，再重新複製一次指令。</dd>
+      <dt>Connection closed</dt><dd>這台電腦的檔案存取服務沒打開。回第 2 步檢查。</dd>
+    </dl></details>
+    <div class="foot"><button class="btn sec" data-go="5">上一步</button><button class="btn" id="b-finish"></button></div>
+  </article>
+  </div>
+</section>
+
+<!-- 3. 平常看到的首頁 -->
+<section id="v-dash" class="dash" hidden>
+  <div class="now"><div><h1 id="d-title" tabindex="-1"></h1><p id="d-sub" class="num"><span></span><span></span></p></div><div class="acts"><button class="btn" id="d-act"></button><button class="link" id="d-act2"></button><button class="link" id="d-act3"></button></div></div>
+  <div id="d-fix"></div>
+  <div data-scene></div>
+  <div class="card visit" id="d-visit">
+    <div class="sw" style="grid-template-columns:minmax(0,1fr) auto"><div><p class="small mut" id="d-visit-l"></p><b class="big" id="d-visit-t"></b></div><button class="btn sec sm" data-wiz="6" id="d-try">試拿一個檔案</button></div>
+    <div id="d-days"><ol class="days" id="days" role="img"></ol><div class="ends2" aria-hidden="true"><span id="day0"></span><span>今天</span></div></div>
+    <p class="small mut" id="d-visit-n"></p>
+  </div>
+  <div class="line wait" id="d-stale" hidden><p><b>設定改過了，線路還在用舊的。</b></p><button class="btn sec sm" data-connect>重新接通來套用</button></div>
+  <div class="line wait" id="d-auto" hidden><p><b>重開機後 Mac 會進不來。</b><br><span class="small" id="auto-note"></span></p><button class="btn sec sm" data-auto>打開自動接通</button></div>
+  <details class="card" id="d-fields"><summary>Mac 的備份軟體要填什麼</summary>
+    <p class="small mut">用 FreeFileSync 等支援 SFTP 的軟體，新增一個 SFTP 連線，照這樣填。</p>
+    <dl class="kv">
+      <div><dt>主機</dt><dd id="k-host">localhost</dd><button class="btn sec sm" data-copy="k-host" aria-label="複製主機">複製</button></div>
+      <div><dt>埠</dt><dd id="k-port"></dd><button class="btn sec sm" data-copy="k-port" aria-label="複製埠">複製</button></div>
+      <div><dt>帳號</dt><dd id="k-user"></dd><button class="btn sec sm" data-copy="k-user" aria-label="複製帳號">複製</button></div>
+      <div><dt>密碼</dt><dd style="font-family:var(--ui)">這台 Windows 的密碼，不是 PIN 碼</dd></div>
+    </dl>
+    <div class="acts" id="d-filled"><button class="btn sec sm" id="b-filled">填好了，收起來</button></div>
   </details>
+  <details class="card" id="d-events"><summary>最近動態</summary><ul class="log" id="d-log"></ul></details>
+</section>
+
+<!-- 4. 設定 -->
+<section id="v-settings" class="page" hidden>
+  <h1 tabindex="-1">設定</h1>
+  <div class="card"><h2>你的 Mac</h2><dl class="kv" id="s-target"></dl><div class="acts"><button class="btn sec sm" data-wiz="1">更改</button><button class="btn sec sm" data-repin>重新確認 Mac 的指紋</button></div></div>
+  <form class="card" id="form-keep"><h2>什麼時候保持接通</h2>
+    <fieldset><legend class="sr">什麼時候保持接通</legend>
+      <label class="opt"><input type="radio" name="keep" value="always"><b>一直保持（建議）</b><span>Mac 隨時進得來，斷線會自動重接。</span></label>
+      <label class="opt"><input type="radio" name="keep" value="daily"><b>每天固定時間接通</b><span>時間到才接通，沒人用一陣子後關閉。備份要排在接通後不久開始，這台電腦也要醒著。</span></label>
+      <label class="opt"><input type="radio" name="keep" value="idle"><b>沒人用就關閉</b><span>關閉後要你手動接通，不適合自動備份。</span></label>
+      <label class="opt" id="keep-custom" hidden><input type="radio" name="keep" value="custom"><b>自訂排程</b><span>寫在原始設定檔裡：<code id="keep-cron"></code></span></label>
+    </fieldset>
+    <div class="two" id="keep-more"><div class="f" id="w-time"><label for="f-time">每天幾點接通</label><input type="time" id="f-time" value="02:00"></div><div class="f"><label for="f-min">沒人用多久後關閉（分鐘）</label><input type="number" id="f-min" min="1" max="1440" value="30"></div></div>
+    <div class="acts"><button class="btn" id="b-keep">儲存</button><span id="keep-res" role="status"></span></div>
+  </form>
+  <div class="card"><div class="sw"><h2 id="l-auto3">登入 Windows 後自動接通</h2><p>會在你登入後自動開啟 Wisp。如果重開機後沒人登入，線路不會恢復。</p><button role="switch" data-auto aria-checked="false" aria-labelledby="l-auto3"></button></div></div>
+  <details class="card" id="adv"><summary>進階：原始設定檔與執行紀錄</summary>
+    <div class="stack"><h3>原始設定檔</h3><p class="small mut" id="cfg-path"></p><textarea id="cfg" spellcheck="false" aria-label="原始設定檔內容"></textarea><p class="small mut">儲存前會檢查格式，並把上一版留成 .bak 檔。</p><div class="acts"><button class="btn sec sm" id="b-cfg">儲存設定檔</button><button class="btn sec sm" id="b-cfg-re">放棄修改</button><span id="cfg-res" role="status"></span></div></div>
+    <div class="stack"><h3>執行紀錄</h3><pre class="raw" id="logs" tabindex="0"></pre><div class="acts"><button class="btn sec sm" id="b-logs">更新</button></div></div>
+  </details>
+</section>
+
+<!-- 5. 說明 -->
+<section id="v-help" class="page" hidden>
+  <h1 tabindex="-1">Wisp 怎麼運作</h1>
+  <div class="line wait" id="h-now" hidden><p><b id="h-now-t"></b></p><button class="btn sec sm" data-view="home">看怎麼修</button></div>
+  <div class="how">
+    <div class="scene" id="how" role="img" aria-label="示意圖：線路由這台電腦接到 Mac，Mac 再沿著線路過來"><div class="ends"><span>這台電腦</span><span>你的 Mac</span></div></div>
+    <ol>
+      <li><b>線路</b><dl><dt>做什麼</dt><dd>由這台電腦主動接到 Mac，斷了會自己重接。</dd><dt>為什麼需要</dt><dd>這台在路由器後面，Mac 沒辦法主動找到它。</dd></dl></li>
+      <li><b>專用鑰匙</b><dl><dt>做什麼</dt><dd>讓 Mac 認得這台電腦。</dd><dt>為什麼需要</dt><dd>不用在這裡存 Mac 的密碼。它只能接線路，不能在 Mac 上執行東西。</dd></dl></li>
+      <li><b>Mac 的指紋</b><dl><dt>做什麼</dt><dd>每次接通都核對對方是哪一台。</dd><dt>為什麼需要</dt><dd>對方不是你確認過的 Mac 時，Wisp 會停止連線。</dd></dl></li>
+      <li><b>檔案存取服務</b><dl><dt>做什麼</dt><dd>Windows 內建的功能，讓 Mac 讀取這台的檔案。</dd><dt>為什麼需要</dt><dd>Wisp 只負責線路，檔案由它交給 Mac。</dd></dl></li>
+    </ol>
+  </div>
+  <div class="card"><h2>可以自己決定的事</h2><dl class="kv">
+    <div><dt>登入後接通</dt><dd style="font:400 15px/1.6 var(--ui)">登入 Windows 時自動開啟 Wisp。<br><span class="mut">重開機後不用記得手動打開。</span></dd></div>
+    <div><dt>接通時間</dt><dd style="font:400 15px/1.6 var(--ui)">一直接通，或只在每天固定的時間。<br><span class="mut">備份開始時，線路必須已經接通。</span></dd></div>
+    <div><dt>加密網頁</dt><dd style="font:400 15px/1.6 var(--ui)">改走 443 埠，外層和一般 https 網頁相同。<br><span class="mut">有些網路只放行網頁流量。需要網域憑證。</span></dd></div>
+  </dl><div class="acts"><button class="btn sec sm" data-view="settings">去設定</button></div></div>
+  <div class="card faq"><h2>可能會出問題的地方</h2>
+    <h3>連不上</h3>
+    <details class="ask1"><summary>突然連不到 Mac</summary><div><p>最常見的是 Mac 睡著了，或 Mac 那邊的外部 IP 換了。在 Mac 上搜尋「我的 IP」，和現在填的比對。同一台 Mac 的話，改完只要重新核對指紋，鑰匙不用重新登記。</p><div class="acts"><button class="btn sec sm" data-wiz="1">更改網址</button></div></div></details>
+    <details class="ask1"><summary>路由器都設好了，還是連不到</summary><div><p>有些電信商讓很多家庭共用一個 IP，這時轉送永遠不會通。比對路由器顯示的外部 IP 和「我的 IP」，不同的話要向電信商申請固定 IP。</p><div class="acts"><button class="btn sec sm" data-wiz="4">再檢查一次</button></div></div></details>
+    <details class="ask1"><summary>和 Mac 在同一個家裡時連不到</summary><div><p>多數路由器不能從裡面連自己的外部 IP。離開那個網路就會恢復。</p></div></details>
+    <details class="ask1"><summary>顯示「Mac 的指紋變了」</summary><div><p>重灌或換了 Mac 就會這樣，重新確認即可。都沒有的話，先不要連線。</p><div class="acts"><button class="btn sec sm" data-repin>重新確認指紋</button></div></div></details>
+    <details class="ask1"><summary>用加密網頁連線，幾個月後突然連不上</summary><div><p>多半是網域憑證過期。更新憑證檔後，在 Mac 再執行一次安裝指令。</p><div class="acts"><button class="btn sec sm" data-wiz="3">看安裝指令</button></div></div></details>
+    <h3>半夜沒有備份</h3>
+    <details class="ask1"><summary>線路是通的，備份卻沒跑</summary><div><p>看看兩台電腦有沒有睡著。睡著時線路會斷，醒來會自動重接。Mac 也要醒著，備份軟體才會開始。</p></div></details>
+    <details class="ask1"><summary>重開機後 Mac 連不進來</summary><div><p>要登入 Windows，Wisp 才會啟動。Windows 自動更新後，常常停在登入畫面。</p><div class="acts"><button class="btn sec sm" data-view="settings">檢查自動接通</button></div></div></details>
+    <details class="ask1"><summary>Mac 一連進來就斷</summary><div><p>多半是密碼不對。Windows 密碼改過的話，備份軟體裡也要跟著改。</p></div></details>
+    <details class="ask1"><summary>Wisp 知道備份有沒有成功嗎？</summary><div><p>不知道。它只看得到 Mac 有沒有連進來，檔案是否完整要看備份軟體的紀錄。</p></div></details>
+    <h3>安全和移除</h3>
+    <details class="ask1"><summary>Mac 連進來之後，能做什麼？</summary><div><p>它用你的 Windows 帳號登入，所以能讀取、修改和刪除這個帳號的檔案。請只在你信任的 Mac 上使用，並保管好 Windows 密碼。</p></div></details>
+    <details class="ask1"><summary>關掉這個網頁會怎樣？</summary><div><p>不影響。Wisp 在工作列右下角繼續執行；看不到圖示時按一下 ^。點圖示就能再打開這裡，圖示有紅點代表需要處理。</p></div></details>
+    <details class="ask1"><summary>不想用了，怎麼移除？</summary><div><p>依序做這幾件：<br>1. 在設定關閉自動接通，再從右下角的圖示結束 Wisp。<br>2. 在 Mac 用文字編輯器打開 <code>~/.ssh/authorized_keys</code>，刪掉 <code>restrict,port-forwarding</code> 開頭的那一行。<br>3. 移除路由器的規則。沒有別的用途的話，也關掉 Mac 的「遠端登入」。<br>4. 裝過加密網頁連線的話，在 Mac 執行 <code>sudo launchctl unload -w /Library/LaunchDaemons/com.lrssh.wsserver.plist</code>。<br>5. 不再需要的話，到 Windows 的「設定 → 系統 → 選用功能」移除 OpenSSH 伺服器。</p></div></details>
+  </div>
+  <div class="card"><h2>想找人幫忙</h2><p>把診斷報告貼給對方。裡面有 Mac 的網址、登入名稱和最近的執行紀錄，沒有密碼或鑰匙。</p><div class="acts"><button class="btn sec" id="b-report">複製診斷報告</button></div></div>
+</section>
 </main>
 
+<template id="t-art">
+  <svg viewBox="0 0 960 236">
+    <path class="h1" d="M0 176C150 128 270 168 420 178S700 140 960 172V236H0z"/><path class="h2" d="M0 204C190 172 330 206 500 208S800 178 960 200V236H0z"/>
+    <path class="base" d="M196 150C360 42 600 42 764 150"/>
+    <path class="ask" pathLength="100" d="M764 150C600 42 360 42 196 150"/><rect class="fence" x="226" y="70" width="14" height="124" rx="3"/><text class="q" x="256" y="98">?</text>
+    <path class="wire" pathLength="100" d="M196 150C360 42 600 42 764 150"/>
+    <rect class="pk" x="-8" y="-10" width="16" height="20" rx="2"/><rect class="pk b" x="-8" y="-10" width="16" height="20" rx="2"/>
+    <circle class="orb" r="8"/>
+    <rect class="roof" x="104" y="126" width="92" height="60" rx="6"/><rect class="scr" x="110" y="132" width="80" height="48" rx="2"/><path class="roof" d="M92 188h116l6 8H86z"/>
+    <circle class="halo" cx="812" cy="162" r="96"/><path class="wall" d="M764 142h96v56h-96z"/><path class="roof" d="M752 146 812 98l60 48z"/><rect class="win" x="794" y="154" width="36" height="26" rx="2"/>
+    <g class="head"><circle class="ring" r="11"/><circle r="11"/><path class="x" d="M-4-4 4 4M4-4-4 4"/></g>
+  </svg>
+</template>
+<template id="t-scene">
+  <div class="scene">
+    <div class="ends"><span>這台電腦</span><span>你的 Mac</span></div>
+    <ol class="stages" aria-label="線路進度"></ol>
+  </div>
+</template>
+
 <script>
-const T = new URLSearchParams(location.search).get('t') || '';
-const api = (p,opt={}) => fetch(p,{...opt,headers:{...(opt.headers||{}),'X-Token':T}});
-const $ = s => document.querySelector(s);
-const $$ = s => document.querySelectorAll(s);
-const ORDER=['config','key','deployB','pin','connect'];
-const STATE={CONNECTED:['已連線','✓','s-on'],OPENING:['連線中','◐','s-mid'],DEGRADED:['連線不穩','!','s-err'],CLOSED:['未連線','○','s-off']};
-const everDone=new Set(); let manualStep=null,lastNext=undefined,forceSetup=false,prefilled=false,deployLoaded=false,keyLineLoaded=false,lastConnected=null,bSkipped=false;
+const T=new URLSearchParams(location.search).get('t')||'';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const text=(el,t)=>{ if(el.textContent!==t) el.textContent=t; };
+const html=(el,h)=>{ if(el._h!==h){ el._h=h; el.innerHTML=h; } };
+const show=(el,on)=>{ el.hidden=!on; };
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
 
-function say(t){ $('#sr-live').textContent=t; }
-function friendly(e){
-  if(!e) return '出了點狀況';
-  const low=e.toLowerCase();
-  const map=[['金鑰已存在','這台電腦已有身分金鑰，無需重新產生'],['known_hosts','尚未初始化主機記錄，請先回步驟 1 儲存設定'],['未能記錄 host key','連不到 Mac 的 SSH；請確認步驟 3 已就緒、且 Mac 已開啟遠端登入'],['設定無效','設定格式有誤，請檢查欄位後再試'],['access is denied','無法寫入設定檔（權限問題），請以同一使用者身分執行'],['no such file','找不到檔案，請先完成前面的步驟']];
-  for(const [k,v] of map){ if(low.includes(k.toLowerCase())) return v; }
-  return '出了點狀況：'+e;
+/* 只有「連不到 Wisp」才算程式關閉；其他失敗要說出來，但不能誤報。 */
+class Gone extends Error{}
+async function api(path,method='GET',body){
+  let r; try{ r=await fetch(path,{method,headers:{'X-Token':T},body:body&&JSON.stringify(body)}); }catch{ throw new Gone(); }
+  if(!r.ok) throw new Error(await r.text());
+  return r.json();
 }
-function loading(btn,on,txt){ if(!btn)return; if(on){btn.dataset.o=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spin"></span>'+(txt||'處理中…');}else{btn.disabled=false;if(btn.dataset.o)btn.innerHTML=btn.dataset.o;} }
+async function act(path,body){ const d=await api(path,'POST',body); if(!d.ok) oops(fix(d.code)[0]+'。'+(d.error||'')); return d; }
+function oops(t){ html($('#oops'),'<b>沒有成功</b><p>'+esc(t)+'</p>'); show($('#oops'),!!t); if(t) $('#oops').scrollIntoView({block:'nearest'}); }
+const say=t=>{ $('#live').textContent=''; setTimeout(()=>$('#live').textContent=t,50); };
 
-document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b){copyText($(b.dataset.copy).textContent,b);}});
-async function copyText(t,btn){try{await navigator.clipboard.writeText(t);const o=btn.textContent;btn.textContent='已複製';say('已複製到剪貼簿');setTimeout(()=>btn.textContent=o,1200);}catch(e){}}
-function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+/* ---------- 時間 ---------- */
+const hm=t=>new Date(t).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+const daysAgo=t=>Math.round((new Date(new Date().toDateString())-new Date(new Date(t).toDateString()))/864e5);
+function when(t){ const d=new Date(t), n=daysAgo(t); return (n===0?'今天':n===1?'昨天':n===-1?'明天':(d.getMonth()+1)+' 月 '+d.getDate()+' 日')+' '+hm(t); }
+const span=s=>{ const m=Math.round(s/60), h=Math.floor(m/60); return m<1?'不到 1 分鐘':m<60?m+' 分鐘':h<24?h+' 小時'+(m%60?' '+m%60+' 分鐘':''):Math.floor(h/24)+' 天'; };
+const lasted=s=>s<30?'不到 1 分鐘':' '+span(s); // 接在中文動詞後
 
-$('#adv-toggle').onclick=()=>{const a=$('#adv');a.open=!a.open;$('#adv-toggle').setAttribute('aria-expanded',a.open);if(a.open){loadCfg();loadLogs();refreshAutostart();}};
-let nextId=null;
-$('#banner-go').onclick=()=>{ if(nextId){manualStep=null;setCurrent(nextId);const el=document.querySelector('.step[data-step="'+nextId+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'center'});} };
-$$('.step-head').forEach(h=>h.onclick=()=>{const li=h.parentElement;if(li.classList.contains('locked'))return;manualStep=li.dataset.step;setCurrent(manualStep);});
-function setCurrent(id){$$('.step').forEach(li=>{const on=li.dataset.step===id;li.classList.toggle('current',on);li.querySelector('.step-head').setAttribute('aria-expanded',on);});}
-
-const HINTS={config:'填寫 B 端網址與帳號',key:'產生這台電腦的身分金鑰',deployB:'在 Mac 上完成部署（本頁有逐步指令）',pin:'核對並記住 B 端的身分指紋',connect:'建立通道連線'};
-let ticking=false;
-async function tick(){ if(ticking)return; ticking=true; try{ await tickInner(); } finally{ ticking=false; } }
-async function tickInner(){
-  let st; try{st=await (await api('/api/status')).json();}catch(e){$('#pill-tx').textContent='管理服務可能已關閉，請重新啟動 Wisp';return;}
-  let [t,ic,cls]=STATE[st.state]||STATE.CLOSED;
-  const configured = st.config && st.config.user && st.config.user!=='CHANGE_ME_mac_user' && st.config.host;
-  if(st.state==='CLOSED' && !st.running){ t = configured ? '已安靜待命' : '尚未設定'; ic = configured ? '◦' : '·'; }
-  const pill=$('#pill'); if(pill.className!=='pill '+cls){pill.className='pill '+cls;} if($('#pill-ic').textContent!==ic)$('#pill-ic').textContent=ic;
-  if($('#pill-tx').textContent!==t)$('#pill-tx').textContent=t;
-  if(st.config && !prefilled){prefill(st.config);prefilled=true;}
-  // 已連線且非手動重設：直接顯示儀表板，省去每輪的 B 端探測/子行程
-  if(st.state==='CONNECTED' && !forceSetup){
-    $('#view-setup').classList.add('hide'); $('#view-dash').classList.remove('hide'); $('#banner').classList.add('hide');
-    fillDash(st); if(lastConnected===false){celebrate();$('#dash-title').focus();} lastConnected=true; return;
-  }
-  let pr; try{pr=await (await api('/api/progress')).json();}catch(e){return;}
-  renderProgress(pr,st);
+/* ---------- 失敗原因 → 白話、怎麼修、一個動作 ---------- */
+const direct=()=>!st?.config?.wssUrl;
+const port=()=>direct()?(st?.config?.port||22):(+(st?.config?.wssUrl.match(/:(\d+)\//)||[])[1]||443);
+const WAY='檢查 Mac 的設定';
+const FIX={
+  dns:()=>['找不到這個網址','網路上查不到你填的 Mac 網址。',['確認網址沒有打錯','確認這台電腦現在能上網'],['更改網址',1]],
+  timeout:()=>['Mac 沒有回應','連線送出去了，但沒有收到任何回音。',['Mac 開著，而且沒有睡著','Mac 那邊的外部 IP 沒有換（在 Mac 上搜尋「我的 IP」比對）','路由器有把 '+port()+' 埠轉到 Mac，而且 Mac 的內部 IP 沒有變','沒有和 Mac 在同一個網路。在同一個家裡常會連不到，離開就恢復'],[WAY,4],['更改網址',1]],
+  refused:()=>['Mac 那邊沒有開放連線','找得到地址，但 '+port()+' 埠沒有程式在等。',[direct()?'Mac 的「遠端登入」有打開':'Mac 上的安裝指令有執行成功','路由器轉到的是正確的那台電腦'],[WAY,3]],
+  tls:()=>['Mac 的網域憑證有問題','憑證可能過期了，或和網址不符。',['更新憑證檔，在 Mac 再執行一次安裝指令','填的是網域，不是 IP'],[WAY,3]],
+  path:()=>['回應的是別的網站','這個網址有東西，但不是 Wisp。',['Mac 上的安裝指令有執行成功','443 埠沒有被其他網站程式用掉'],[WAY,3]],
+  no_sshd:()=>['連得到，但 Mac 沒有接受登入','有回應，但不是「遠端登入」服務。',['Mac 的「系統設定 → 一般 → 共享 → 遠端登入」有打開','路由器的內部埠填對了'],[WAY,3]],
+  auth:()=>['Mac 還不認得這台電腦','Mac 有回應，但沒有登記這台電腦的鑰匙。',['在 Mac 用「'+(st?.config?.user||'')+'」登入，打開終端機，再貼一次授權指令','這個帳號要在「遠端登入」的允許名單裡'],['複製授權指令','copymac']],
+  port_busy:()=>['Mac 上的入口埠被占用了','可能是上一條線路在 Mac 上還沒完全關閉，會自動再試。',['急著用的話，把 Mac 的「遠端登入」關掉再打開','或換一個 Mac 上的入口埠，備份軟體裡的埠也要跟著改'],['更改入口埠','port']],
+  host_changed:()=>['Mac 的指紋變了，已停止連線','現在回應的，不是你上次確認的那台 Mac。',['剛重灌或換了 Mac，重新確認就好','都沒有的話先不要連，可能有人在假冒'],['重新確認指紋','repin']],
+  host_unknown:()=>['還沒確認過這台 Mac','核對指紋之後才能接通。',[],['去確認指紋',5]],
+  key:()=>['這台電腦的鑰匙打不開','鑰匙綁定原本的 Windows 帳號，換帳號或換電腦就不能用了。',['做一把新的，再到 Mac 登記一次'],['做一把新鑰匙','rekey']],
+  no_ssh:()=>['這台 Windows 少了 OpenSSH 用戶端','Wisp 要用它來接線路。這是 Windows 內建的功能，有些電腦被移除了。',['到「設定 → 系統 → 選用功能」，新增「OpenSSH 用戶端」','裝好之後再試一次'],null],
+  bad_wss:()=>['加密網頁網址的格式不對','要像 wss://mac.example.com/tunnel 這樣。',[],null],
+  lost:()=>['線路斷了，正在重接','可能是網路不穩，或其中一台睡著了。通常不用處理。',[],null],
+  config:()=>['設定檔有問題','Wisp 讀不懂目前的設定。',['到「設定 → 進階」修正，或用同資料夾的 .bak 檔還原'],['打開設定','settings']],
+  autostart:()=>['自動接通沒有設定成功','Windows 不允許這個變更。',[],null],
+  bad_host:()=>['網址格式不對','只要填網域或 IP，例如 mac.example.com。',[],null],
+  bad_user:()=>['登入名稱格式不對','登入名稱裡沒有空格。照抄 Mac 終端機 whoami 顯示的字。',[],null],
+  stale:()=>['這個指紋已經過期','請重新取得一次。',[],['重新取得','again']],
+  other:()=>['出了點狀況','Wisp 認不出這個錯誤，原文在下面。',[],null],
+};
+const fix=c=>(FIX[c]||FIX.other)();
+const actBtn=(go,cls='btn sm')=>'<button class="'+cls+'" '+(typeof go[1]==='number'?'data-wiz="'+go[1]+'"':'data-do="'+go[1]+'"')+'>'+esc(go[0])+'</button>';
+function fixHTML(code,detail,{act=true,title=true,first=[]}={}){
+  const [t,why,todo,go,alt]=fix(code), list=[...first,...todo];
+  return '<div class="note '+(code==='lost'?'wait':'err')+'">'+(title?'<b>'+esc(t)+'</b>':'')+'<p>'+esc(why)+'</p>'+(list.length?'<ul style="margin:6px 0 0;padding-left:1.3em">'+list.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+
+    (act&&go?'<div class="acts" style="margin-top:12px">'+actBtn(go)+(alt?actBtn(alt,'link small'):'')+'</div>':'')+
+    (detail?'<details><summary>技術細節</summary><pre class="raw">'+esc(detail)+'</pre></details>':'')+'</div>';
 }
-function prefill(c){ if(c.host)$('#f-host').value=c.host; if(c.user&&c.user!=='CHANGE_ME_mac_user')$('#f-user').value=c.user; if(c.wssUrl)$('#f-wss').value=c.wssUrl; if(c.forwards&&c.forwards[0]){$('#f-remote').value=c.forwards[0].remote;$('#f-local').value=c.forwards[0].local;} }
 
-function renderProgress(pr,st){
-  (pr.steps||[]).forEach(s=>{ if(s.done || (s.id==='deployB'&&bSkipped)) everDone.add(s.id); });
-  nextId=pr.next; if(bSkipped && nextId==='deployB'){ nextId=(['pin','connect'].find(x=>!everDone.has(x)))||null; }
-  const nextIndex = nextId?ORDER.indexOf(nextId):ORDER.length;
-  // 當 next 改變時，清除手動選取、跟隨流程
-  if(nextId!==lastNext){ manualStep=null; lastNext=nextId; }
-  const cur = manualStep || nextId || 'connect';
-
-  ORDER.forEach((id,idx)=>{
-    const li=document.querySelector('.step[data-step="'+id+'"]'); const done=everDone.has(id);
-    const num=li.querySelector('.num');
-    if(done && !li.classList.contains('done')){ num.classList.add('just'); setTimeout(()=>num.classList.remove('just'),420); }
-    li.classList.toggle('done',done);
-    num.textContent = done?'✓':String(idx+1);
-    li.querySelector('.st-tag').textContent = done?'已完成':'';
-    const locked = !done && idx>nextIndex;
-    li.classList.toggle('locked',locked);
-    const head=li.querySelector('.step-head'); head.disabled=locked;
-    const on=id===cur; li.classList.toggle('current',on); head.setAttribute('aria-expanded', on&&!locked);
+/* ---------- 場景：線走到哪，就代表真的走到哪 ---------- */
+$$('[data-scene]').forEach(d=>d.replaceWith($('#t-scene').content.cloneNode(true)));
+$$('.scene').forEach(s=>s.prepend($('#t-art').content.cloneNode(true)));
+$$('.scene svg').forEach(s=>s.setAttribute('aria-hidden','true'));
+Object.assign($('#how').dataset,{s:'live'}); $('#how').style.setProperty('--p',100); $('#how').style.setProperty('--o',1);
+const scenes=$$('#v-dash .scene,#v-wiz .scene');
+const STAGE=['找到 Mac','確認彼此身分','線路接通','這台的檔案服務'];
+let was=null;
+$$('.stages').forEach(ol=>ol.innerHTML=STAGE.map(t=>'<li><span class="dot" aria-hidden="true"></span><span>'+t+'<span class="sr"></span></span></li>').join(''));
+/* 只有真的發生轉變時才演一次；演完就是靜止的終態 */
+function play(el,cls,t){ el.classList.remove('lit','in','bye'); void el.offsetWidth; el.classList.add(...cls); clearTimeout(el._p); el._p=setTimeout(()=>el.classList.remove(...cls),t); }
+function paintScene(){
+  const n=st.stage, on=st.state==='CONNECTED', trying=st.state==='OPENING', local=st.checks?.local;
+  const bad=!trying&&!on&&!!st.code&&st.reason!=='stopped'&&st.reason!=='idle';
+  const s=on?(!local?'shut':st.sessions>0?'live':'on'):trying?'try':bad?'fail':'off';
+  const p=on?100:trying||bad?[14,40,70,100][n]:0, lights=x=>x==='on'||x==='live';
+  const v=STAGE.map((_,i)=>i===3?(local?'ok':on?'bad':'no'):on||((trying||bad)&&i<n)?'ok':i===n?(trying?'now':bad?'bad':'no'):'no');
+  scenes.forEach(el=>{
+    if(!was){ el.classList.add('still'); setTimeout(()=>el.classList.remove('still'),60); }
+    else if(was.s!==s){
+      el.style.setProperty('--p0',was.p);
+      if(lights(s)&&!lights(was.s)) play(el,s==='live'?['lit','in']:['lit'],2300);
+      else if(s==='live') play(el,['in'],950);
+      else if(was.s==='live'&&s==='on') play(el,['bye'],800);
+    }
+    el.dataset.s=s; el.toggleAttribute('data-soft',st.code==='lost'); el.style.setProperty('--p',p); el.style.setProperty('--h',s==='shut'?0:p); el.style.setProperty('--o',p?1:0);
+    const ol=el.querySelector('.stages');
+    [...ol.children].forEach((li,i)=>{ li.dataset.v=v[i]; text(li.firstChild,{ok:'✓',bad:'!'}[v[i]]||''); text(li.querySelector('.sr'),'：'+{ok:'完成',now:'進行中',bad:'卡在這裡',no:'還沒開始'}[v[i]]); });
+    show(ol,trying||bad||s==='shut'||step===5&&home==='wiz');
   });
-
-  if(nextId){$('#banner').classList.remove('hide');$('#banner-tx').textContent=HINTS[nextId]||pr.nextHint;} else {$('#banner').classList.add('hide');}
-
-  if(everDone.has('key') && !keyLineLoaded){ keyLineLoaded=true; fillAuthLine(); }
-  if(!deployLoaded){deployLoaded=true;loadDeploy();}
-
-  const connected = st.state==='CONNECTED';
-  const showDash = connected && !forceSetup;
-  $('#view-setup').classList.toggle('hide',showDash);
-  $('#view-dash').classList.toggle('hide',!showDash);
-  $('#setup-back').classList.toggle('hide', !(connected&&forceSetup));
-  if(showDash){ fillDash(st); if(lastConnected===false){celebrate();$('#dash-title').focus();} }
-  lastConnected=connected;
+  was={s,p};
 }
 
-async function fillAuthLine(){ const d=await (await api('/api/deployguide')).json(); if(d.ok&&d.authLine&&!d.authLine.startsWith('（')){ $('#authline').textContent=d.authLine; $('#key-out').classList.remove('hide'); } }
+/* ---------- 狀況：一句話，最多一個動作 ---------- */
+const connect={label:'接通',run:()=>control('connect')}, pause={label:'暫停',run:()=>control('stop')};
+const left=()=>Math.max(0,Math.ceil((st.nextRetry-now())/1000));
+const retryText=()=>'第 '+st.failures+' 次沒接通，'+(left()?left()+' 秒後':'馬上')+'自動再試。';
+const retrying=()=>st.state==='OPENING'&&st.failures>0&&!!st.code;
+function situation(){
+  const s=st, bad=(sub,more)=>({t:fix(s.code)[0],sub,code:s.code,detail:s.detail,...more});
+  if(s.configError) return {t:fix('config')[0],sub:'Mac 現在進不來。',code:'config',detail:s.configError};
+  if(s.state==='CONNECTED'){
+    if(!s.checks.local) return {t:'線路通了，但 Mac 拿不到檔案',sub:'這台電腦的檔案存取服務沒有回應。',act:{label:'重新打開服務',run:()=>openWiz(2)},act2:pause};
+    if(s.sessions>0) return {t:'Mac 正連著這台電腦',sub:'現在暫停會中斷它。',act2:pause};
+    const k=s.config.keep; if(k.minutes>0) return {t:'已接通，Mac 現在進得來',sub:'沒人用 '+k.minutes+' 分鐘後會自動關閉'+(k.time?'，每天 '+k.time+' 再接通':'')+'。可以關掉這個網頁，Wisp 會在右下角繼續執行。',act2:pause};
+    return {t:'已接通，Mac 隨時進得來',sub:'可以關掉這個網頁，Wisp 會在右下角繼續執行。電腦睡著，或重開機後還沒登入時，Mac 會進不來。',act2:pause};
+  }
+  if(retrying()) return bad('Mac 現在進不來。',{tail:'正在再試一次…',act2:{label:'重試中…',run:()=>{}},act3:pause});
+  if(s.state==='OPENING') return {t:'正在連到你的 Mac…',sub:['正在找 Mac','找到了，正在確認彼此身分','身分沒問題，正在接線路','接通了'][s.stage],act2:pause};
+  if(s.state==='WAITING'||s.state==='DEGRADED') return bad('Mac 現在進不來。',{tail:retryText(),act2:{label:'現在就重試',run:connect.run},act3:pause});
+  if(s.reason==='blocked') return bad('Mac 現在進不來。處理好下面的問題，才能重新接通。');
+  if(s.running&&s.nextOpen) return {t:'等'+when(s.nextOpen).replace(/^(\d)/,' $1')+' 自動接通',sub:'在那之前 Mac 進不來。',act:{label:'現在就接通',run:connect.run}};
+  if(s.reason==='idle') return {t:'太久沒人用，線路已關閉',sub:'Mac 現在進不來，要你手動接通。',act:connect,act2:{label:'改成一直保持',run:async()=>{ if((await act('/api/keep',{mode:'always'})).ok) await control('connect'); }}};
+  if(s.reason==='stopped') return {t:'已暫停',sub:'重新接通或重開 Wisp 之前，Mac 進不來。',act:connect};
+  return {t:'還沒接通',sub:'Mac 現在進不來。',act:connect};
+}
+async function control(a){ await act('/api/control?action='+a); await tick(); }
 
-function fillDash(st){
-  const [t,ic,cls]=STATE[st.state]||STATE.CLOSED;
-  const big=$('#dash-big'); if(!big.classList.contains(cls))big.className='hero '+cls;
-  $('#dash-title').textContent=t; $('#dash-sub').textContent=st.config?('目標 '+st.config.user+'@'+st.config.host):'';
-  $('#d-sess').textContent=st.activeSessions;
-  if(st.config){$('#d-target').textContent=st.config.host;$('#d-trans').textContent=st.config.wssUrl?'WSS 偽裝':'直連';}
-  const rport=(st.config&&st.config.forwards&&st.config.forwards[0])?st.config.forwards[0].remote:7022;
-  $('#dash-backup').textContent='在 Mac 用 FreeFileSync 以 SFTP 連到 localhost:'+rport+'（帳號用這台 Windows 的登入帳密），即可把本機資料安全備份回家。';
+const KIND={
+  connected:()=>'線路接通', stopped:()=>'你暫停了線路', idle:()=>'太久沒人用，線路關閉',
+  lost:e=>'線路中斷，之前保持了'+lasted(e.seconds), failed:e=>'接不通：'+fix(e.code)[0],
+  visit:e=>e.seconds<5?'Mac 連進來一下就斷，可能是密碼不對':'Mac 連進來，待了'+lasted(e.seconds),
+};
+let acts={};
+function paintDash(){
+  const s=situation(), v=st.lastVisit, live=st.sessions>0; acts={a:s.act,b:s.act2,c:s.act3};
+  if($('#d-title').textContent&&$('#d-title').textContent!==s.t) say(s.t);
+  text($('#d-title'),s.t); text($('#d-sub').firstChild,s.sub); text($('#d-sub').lastChild,s.tail||'');
+  for(const [id,x] of [['#d-act',s.act],['#d-act2',s.act2],['#d-act3',s.act3]]){ show($(id),!!x); if(x&&!$(id).hasAttribute('aria-busy')) text($(id),x.label); }
+  html($('#d-fix'),s.code?fixHTML(s.code,s.detail,{title:false}):'');
+  const old=st.lastStay&&daysAgo(st.lastStay)>=7, brief=v&&v.seconds<5;
+  $('#d-visit').classList.toggle('wait',!live&&!!(old||brief)); show($('#d-try'),!v&&!live);
+  text($('#d-visit-l'),live?'Mac 正連著':'Mac 上次連進來');
+  text($('#d-visit-t'),live?'從 '+hm(st.visitSince)+' 開始，已經'+lasted((now()-st.visitSince)/1000):!v?'還沒有連進來過':old&&!brief?daysAgo(st.lastStay)+' 天前':when(v.at)+'，待了'+lasted(v.seconds));
+  text($('#d-visit-n'),live?'':!v?'試拿一次，確認整條路走得通。':brief?'一連進來就斷了，可能是密碼不對。Windows 密碼改過的話，備份軟體裡也要跟著改。':old?'好幾天沒有來了，去看看 Mac 上的備份軟體是不是停了。':'亮燈的日子，Mac 有連進來。這不代表備份成功，請看備份軟體的紀錄。');
+  const dd=(st.days||[]).map((x,i,a)=>live&&i===a.length-1?{...x,n:Math.max(1,x.n+1)}:x), md=t=>{ const d=new Date(t); return (d.getMonth()+1)+'/'+d.getDate(); };
+  show($('#d-days'),dd.some(x=>x.n>0));
+  if(dd.length){
+    html($('#days'),dd.map(x=>'<li data-v="'+(x.n<0?'na':x.n?'yes':'no')+'" title="'+md(x.at)+'：'+(x.n<0?'還沒開始記錄':x.n?'連進來 '+x.n+' 次':'沒有來')+'"></li>').join('')); text($('#day0'),md(dd[0].at));
+    const k=dd.filter(x=>x.n>=0), y=k.filter(x=>x.n>0), t='最近 '+k.length+' 天，Mac 有 '+y.length+' 天連進來'+(y.length<k.length?'。沒有來的日子：'+k.filter(x=>!x.n).map(x=>md(x.at)).join('、'):'');
+    if($('#days').getAttribute('aria-label')!==t) $('#days').setAttribute('aria-label',t);
+  }
+  show($('#d-stale'),st.stale); show($('#d-auto'),!st.autostart.on);
+  text($('#auto-note'),st.autostart.broken?'之前的設定指到別的位置，已經失效，重新打開就能修好。':'打開之後，登入 Windows 時線路會自己恢復。');
+  text($('#k-port'),String(st.config?.forwards?.[0]?.remote??'')); if(guide) text($('#k-user'),guide.winUser);
+  html($('#d-log'),st.events.slice(0,12).map(e=>'<li><time>'+when(e.at)+'</time><span>'+esc(KIND[e.kind]?.(e)??e.kind)+'</span></li>').join('')||'<li><span class="mut">還沒有紀錄</span></li>');
 }
-function celebrate(){const b=$('#dash-big');b.classList.add('cele');say('已連線，資料的回家路已鋪好');setTimeout(()=>b.classList.remove('cele'),800);}
+/* cookie 而非 localStorage：每次啟動的埠不同，localStorage 會跟著不見。 */
+const filled=()=>document.cookie.includes('wisp_filled=1');
+$('#b-filled').onclick=()=>{ document.cookie='wisp_filled=1;max-age=31536000;samesite=strict'; $('#d-fields').open=false; show($('#d-filled'),false); $('#d-fields summary').focus(); };
 
-async function saveSetup(){
-  if(!$('#f-host').value.trim()||!$('#f-user').value.trim()){$('#m-config').textContent='請先填寫 B 端網域與帳號';$('#m-config').className='msg err';return;}
-  const btn=$('#b-config'); loading(btn,true,'儲存中…'); $('#m-config').textContent='';
-  const body={host:$('#f-host').value,wssUrl:$('#f-wss').value,user:$('#f-user').value,remote:+$('#f-remote').value,local:+$('#f-local').value};
-  const d=await (await api('/api/setup',{method:'POST',body:JSON.stringify(body)})).json(); loading(btn,false);
-  $('#m-config').textContent=d.ok?'已儲存':friendly(d.error); $('#m-config').className='msg '+(d.ok?'ok':'err');
-  if(d.ok){prefilled=false;deployLoaded=false;manualStep=null;everDone.clear();bSkipped=false;keyLineLoaded=false;tick();}
+/* ---------- 精靈 ---------- */
+const STEPS=[['Mac 在哪裡','在這台電腦做'],['準備這台電腦','在這台電腦做'],['準備 Mac','到 Mac 前面做'],['讓外面連得到','在路由器做'],['確認並接通','在這台電腦做'],['試拿檔案','到 Mac 前面做']];
+$('#rail').innerHTML=STEPS.map(([t],i)=>'<li><button data-go="'+(i+1)+'"><span class="n" aria-hidden="true"></span><span><span class="sr">第 '+(i+1)+' 步，</span>'+t+'</span><small></small></button></li>').join('');
+let step=1, seen=1, visited=false, told={};
+const pinned=()=>!!st.checks?.pinned&&st.code!=='host_changed';
+const isOn=()=>st.state==='CONNECTED'&&!st.stale;
+const doneSteps=()=>{ const c=st.checks||{}, on=isOn(), was=!!st.lastConnect&&c.pinned&&!st.stale; return [st.configured,st.configured&&c.local,on||was,!!c.mac?.ok||on||was,on,!!st.lastStay||visited]; };
+function paintWiz(){
+  const d=doneSteps(), c=st.checks||{}, on=isOn();
+  $$('#rail button').forEach((b,i)=>{
+    const later=i===2&&!d[2]&&(seen>3||c.mac?.ok), [n,,w]=b.children;
+    b.className=d[i]?'done':later?'said':''; b.disabled=i>0&&!st.configured;
+    if(i+1===step) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current');
+    text(n,d[i]?'✓':String(i+1)); text(w,d[i]?(i?'已確認':'已填寫'):later?'接通時才能確認':STEPS[i][1]);
+  });
+  if(told.local===false&&c.local&&step===2) say('檔案存取服務已經打開，可以到下一步');
+  if(told.on!==undefined&&told.on!==on&&step>=5) say(on?'線路接通了':'線路沒有接通');
+  told={local:!!c.local,on};
+  $$('.step').forEach(a=>show(a,+a.dataset.step===step)); show($('#b-back'),settled);
+  $$('.only-wss').forEach(e=>show(e,!direct())); $$('.only-direct').forEach(e=>show(e,direct()));
+  $$('.v-user').forEach(e=>text(e,st.config?.user||'')); $$('.v-port').forEach(e=>text(e,String(port()))); $$('.v-inport').forEach(e=>text(e,direct()?'22':'443')); $$('.v-rule').forEach(e=>text(e,port()+' → Mac'));
+  show($('#local-ok'),!!c.local); show($('#local-todo'),!c.local); gate('2',c.local);
+  const m=c.mac;
+  html($('#mac-res'),m?(m.ok?'<div class="note ok"><b>✓ 有回應了</b><p>下一步核對它是不是你的 Mac。</p></div>':fixHTML(m.code,m.detail,{act:false,first:m.code==='timeout'||m.code==='refused'?['兩台現在用同一個網路嗎？多數路由器不能從裡面測。讓這台改用手機網路（熱點，桌機可用 USB 線共用），再檢查一次']:[]})):'');
+  gate('4',m?.ok||d[3]); paintGate(m,d[3]); $('#b-mac').className=m?.ok?'btn sec':'btn';
+  paintPin(on);
+  if(step===6){
+    if(st.sessions>0) visited=true;
+    const bad=st.localFailed&&now()-st.localFailed<6e4, ok=visited||st.lastStay;
+    $('#visit').className='note '+(!on||bad?'err':visited?'ok':'wait');
+    html($('#visit'),!on?'<b>線路現在沒有接通</b><p>先回上一步接通，Mac 才進得來。</p>':bad?'<b>Mac 連進來了，但這台電腦沒有回應</b><p>檔案存取服務沒打開，回第 2 步檢查。</p>':visited?'<b>✓ 偵測到 Mac 連進來了</b><p>在 Mac 上看得到資料夾嗎？看得到就完成了。</p>':'正在等 Mac 連進來…');
+    $('#b-finish').className=ok?'btn':'btn sec'; text($('#b-finish'),visited?'看得到，完成':ok?'完成':'先略過，之後再試');
+  }
 }
-async function doKeygen(){
-  const btn=$('#b-key'); loading(btn,true,'產生中…'); $('#m-key').textContent='';
-  const d=await (await api('/api/keygen',{method:'POST'})).json(); loading(btn,false);
-  $('#m-key').textContent=d.ok?'已產生':friendly(d.error); $('#m-key').className='msg '+(d.ok?'ok':'err');
-  if(d.ok){$('#key-out').classList.remove('hide');$('#authline').textContent=d.authLine;keyLineLoaded=true;deployLoaded=false;loadDeploy();tick();}
+function gate(k,ok){ $('#n'+k).disabled=!ok; show($('#r'+k),!ok); }
+/* 圖跟著檢查結果走：還沒檢查只是示意，失敗就停在門前 */
+function paintGate(m,known){
+  const g=$('#gate'), r=m?(m.ok?'ok':m.code==='dns'?'lost':m.code==='timeout'||m.code==='other'?'fail':'past'):known?'ok':'demo'; if(g.dataset.r!==r) g.dataset.r=r;
+  text($('#gate-t'),m?'剛才檢查的結果：'+{ok:'可以到達那一頭。',lost:'查不到這個網址，還沒送出去。',fail:'送出去了，沒有回音。多半停在路由器。',past:'那一頭有回應，但不是能用的 Mac 登入服務。'}[r]:known?'之前接通過，這條路是通的。':'示意：沒有規則時會被擋下，加了規則才會轉給 Mac。');
 }
-async function loadDeploy(){
-  const d=await (await api('/api/deployguide')).json(); if(!d.ok)return; const box=$('#deploy-steps'); box.innerHTML='';
-  d.steps.forEach((st,i)=>{const div=document.createElement('div');div.style.margin='10px 0';
-    let h='<div style="font-weight:600;margin-bottom:2px">'+esc(st.title)+'</div>'; if(st.desc)h+='<div class="hint">'+esc(st.desc)+'</div>';
-    if(st.code)h+='<div class="codewrap"><button class="btn ghost sm cpy" data-copy="#dc'+i+'" aria-label="複製 '+esc(st.title)+' 指令">複製</button><pre class="code" id="dc'+i+'">'+esc(st.code)+'</pre></div>';
-    div.innerHTML=h;box.appendChild(div);});
+function motion(f){ if(document.startViewTransition&&!calm.matches) { const t=document.startViewTransition(f); for(const x of [t.ready,t.finished]) x.catch(()=>{}); } else f(); }
+function go(n){
+  step=n; seen=Math.max(seen,n); visited=false; oops('');
+  motion(()=>setView('home','wiz'));
+  if(!settled) document.cookie='wisp_step='+n+';max-age=2592000;samesite=strict';
+  if(n===1) prefill(); else loadGuide();
+  if(n===5) loadIdentity();
 }
-async function checkB(){
-  const btn=$('#b-checkb'); loading(btn,true,'檢查中…'); $('#m-b').textContent='';
-  const pr=await (await api('/api/progress')).json(); loading(btn,false);
-  const ok=(pr.steps||[]).find(s=>s.id==='deployB')?.done;
-  $('#m-b').textContent=ok?'對外 443 已可連 ✓（金鑰授權會在建立連線時驗證）':'還連不到 Mac。請確認 Mac 的設定腳本已執行、且 443 埠已開放轉埠';
-  $('#m-b').className='msg '+(ok?'ok':'err'); if(ok){manualStep=null;tick();}
-}
-function skipB(){ bSkipped=true; everDone.add('deployB'); $('#m-b').textContent='已手動標記為完成'; $('#m-b').className='msg ok'; manualStep=null; tick(); }
-async function doPin(){
-  const btn=$('#b-pin'); loading(btn,true,'正在和 Mac 握手…'); $('#m-pin').textContent='通常幾秒內完成，最多 15 秒';$('#m-pin').className='msg wait';
-  const d=await (await api('/api/pinhost',{method:'POST'})).json(); loading(btn,false);
-  $('#m-pin').textContent=d.ok?'已記錄，請核對指紋一致':friendly(d.error); $('#m-pin').className='msg '+(d.ok?'ok':'err');
-  if(d.ok){$('#pin-wrap').classList.remove('hide');$('#pin-out').textContent=d.fingerprint;manualStep=null;tick();}
-}
-async function doConnect(){
-  const btn=$('#b-conn'); loading(btn,true,'正在建立通道…'); $('#m-conn').textContent='';
-  await api('/api/control?action=restart',{method:'POST'});
-  let n=0; const iv=setInterval(async()=>{ let st; try{st=await (await api('/api/status')).json();}catch(e){return;}
-    $('#m-conn').textContent='嘗試連線中… '+(++n)+'/10'; $('#m-conn').className='msg wait';
-    if(st.state==='CONNECTED'||n>=10){clearInterval(iv);loading(btn,false);const ok=st.state==='CONNECTED';$('#m-conn').textContent=ok?'連上了，資料的回家路已鋪好 ✓':'尚未連上。常見原因：Mac 未加入授權公鑰、或這台尚未開啟 OpenSSH Server。可展開「進階 → 日誌」查看細節';$('#m-conn').className='msg '+(ok?'ok':'err');tick();}
-  },1500);
-}
-async function ctl(a){const btn=event&&event.target;loading(btn,true,'…');const d=await (await api('/api/control?action='+a,{method:'POST'})).json();loading(btn,false);$('#m-ctl').textContent=d.ok?'OK':friendly(d.error);$('#m-ctl').className='msg '+(d.ok?'ok':'err');tick();}
-function rerun(){forceSetup=true;manualStep=lastNext||'config';$('#view-dash').classList.add('hide');$('#view-setup').classList.remove('hide');setCurrent(manualStep);$('#setup-back').classList.remove('hide');}
-function backToDash(){forceSetup=false;tick();}
+let from='home';
+function openWiz(n,open){ from=view; go(n); if(open) $(open).open=true; }
 
-async function loadCfg(){const d=await (await api('/api/config')).json();if(d.ok)$('#cfg').value=d.text;}
-async function saveCfg(){const d=await (await api('/api/config',{method:'PUT',body:JSON.stringify({text:$('#cfg').value})})).json();$('#m-cfg').textContent=d.ok?(d.note||'已儲存'):friendly(d.error);$('#m-cfg').className='msg '+(d.ok?'ok':'err');if(d.ok){prefilled=false;tick();}}
-async function refreshAutostart(){const d=await (await api('/api/autostart')).json();$('#as-state').textContent=(d.registry||d.task)?'已註冊':'未註冊';}
-async function asInstall(){const d=await (await api('/api/autostart?action=install&method=registry&mode=--tray',{method:'POST'})).json();$('#m-as').textContent=d.ok?'已註冊':friendly(d.error);$('#m-as').className='msg '+(d.ok?'ok':'err');refreshAutostart();}
-async function asUninstall(){const d=await (await api('/api/autostart?action=uninstall',{method:'POST'})).json();$('#m-as').textContent=d.ok?'已移除':friendly(d.error);$('#m-as').className='msg '+(d.ok?'ok':'err');refreshAutostart();}
-async function loadLogs(){const d=await (await api('/api/logs')).json();const el=$('#logs');el.textContent=(d.lines||[]).join('\n');el.scrollTop=el.scrollHeight;}
+const isPrivate=h=>/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|fe80:|f[cd]..:)/i.test(h)||/\.(local|lan|home)$/i.test(h);
+function prefill(){
+  const c=st.configured&&st.config; show($('#e-target'),false);
+  if(c){ $('#f-host').value=c.host; $('#f-user').value=c.user; $('#f-port').value=c.port; $('#f-remote').value=c.forwards[0].remote; $('#f-local').value=c.forwards[0].local;
+    $('#f-wss').value=c.wssUrl&&c.wssUrl!=='wss://'+c.host+'/tunnel'?c.wssUrl:''; $('#f-tls').checked=!!c.wssUrl; $('#d-443').open=!!c.wssUrl; }
+  text($('#b-target'),settled?'儲存':'儲存，下一步'); paintForm();
+}
+function paintForm(){
+  const tls=$('#f-tls').checked; show($('#w-port'),!tls); show($('#w-wss'),tls);
+  const h=$('#f-host').value.trim().replace(/^\w+:\/\//,'').replace(/[/?#].*$/,''), ip=/^[\d.]+$/.test(h);
+  const w=isPrivate(h)?'這是家裡內部的地址，離開家就連不到了。除非兩台電腦永遠在同一個網路，否則請填外部的 IP 或網域。':$('#f-tls').checked&&ip?'憑證通常只對網域有效，請填網域而不是 IP。':ip?'IP 有可能會變。如果電信商沒有給你固定 IP，建議在路由器打開 DDNS，改填它給的網址。':'';
+  text($('#w-host'),w); show($('#w-host'),!!w);
+  if($('#f-host').value.trim()) $('#f-host').removeAttribute('aria-invalid'); if($('#f-user').value.trim()) $('#f-user').removeAttribute('aria-invalid');
+}
+$('#form-target').oninput=()=>{ show($('#e-target'),false); paintForm(); };
+$('#form-target').onsubmit=async e=>{
+  e.preventDefault();
+  const host=$('#f-host').value.trim(), user=$('#f-user').value.trim(), er=$('#e-target'), tls=$('#f-tls').checked;
+  const miss=!host?['#f-host','請填 Mac 的網址或 IP。']:!user?['#f-user','請填你在 Mac 的登入名稱。']:null;
+  if(miss){ html(er,esc(miss[1])); show(er,true); $(miss[0]).setAttribute('aria-invalid','true'); $(miss[0]).focus(); return; }
+  await busy($('#b-target'),async()=>{
+    const d=await api('/api/setup','POST',{host,user,direct:!tls,wssUrl:tls?$('#f-wss').value.trim():'',port:+$('#f-port').value||0,remote:+$('#f-remote').value||0,local:+$('#f-local').value||0});
+    if(!d.ok){ html(er,fixHTML(d.code,d.error)); show(er,true); return; }
+    guide=null; await tick();
+    if(settled&&!d.changed) return motion(()=>setView(from,from==='home'?'dash':undefined));
+    go(settled?5:st.checks.local?3:2); // 已經設定過的人只需要重新核對對方，不必重做 Mac 那邊的準備
+  });
+};
+$('#b-mac').onclick=e=>{ const b=e.currentTarget; busy(b,async()=>{
+  b.textContent='正在檢查，最多 12 秒'; say(b.textContent);
+  try{ await api('/api/check-mac','POST'); await tick(); }finally{ b.textContent='檢查連不連得到'; }
+  const m=st.checks.mac; say(m?.ok?'連得到 Mac':'連不到 Mac。'+(m?fix(m.code)[0]:''));
+}); };
 
-tick(); setInterval(tick,3000);
+/* ---------- 指紋：先核對，後信任 ---------- */
+const idn={fp:'',redo:false,busy:false,other:''};
+function paintPin(on){
+  const again=st.code==='host_changed'||idn.redo, need=again||!st.checks?.pinned;
+  const changed=st.code==='host_changed';
+  text($('#t5'),again?'確認這是你現在的 Mac':need?'確認對方真的是你的 Mac，然後接通':on?'接通了':'接通線路');
+  text($('#y5'),changed?'Mac 的指紋和上次確認的不同。重灌或換過 Mac 才會這樣；都沒有的話，先不要繼續。':again?'重新核對一次。和 Mac 上顯示的一樣才繼續。':need&&settled?'網址改過了，要重新核對一次。還是同一台 Mac 的話，鑰匙不用重新登記。':need?'每台 Mac 的指紋都不一樣。現在核對一次，以後只要指紋不同，Wisp 就會拒絕連線。':on?'Mac 現在進得來這台電腦，斷線會自己重接。':'這台 Mac 已經確認過，不用再核對指紋。');
+  show($('#conn'),!need); if(need){ gate('5',false); return; }
+  show($('#pin-box'),false); html($('#pin-err'),'');
+  const failing=!!st.code&&st.state!=='CONNECTED';
+  html($('#conn-fix'),failing?fixHTML(st.code,st.detail):'');
+  text($('#conn-sub'),on?'':st.state==='OPENING'?situation().sub+'…':failing&&st.nextRetry?retryText()+'修好之後會自己接通。':'');
+  $('#conn-act button').className=failing&&fix(st.code)[3]?'btn sec':'btn'; show($('#conn-act'),!on&&st.state!=='OPENING'); show($('#ask-auto'),on); gate('5',on);
+}
+async function loadIdentity(){
+  if(idn.busy||pinned()&&!idn.redo) return;
+  Object.assign(idn,{busy:true,fp:'',other:''}); html($('#fp-res'),''); html($('#pin-err'),''); $('#b-trust').disabled=true; $('#eye').open=false;
+  show($('#pin-box'),false); show($('#pin-load'),true);
+  try{
+    const d=await api('/api/identity','POST');
+    if(d.ok){ idn.fp=d.fingerprint; paintFp(); show($('#pin-box'),true); if($('#f-fp').value) compare(); }
+    else html($('#pin-err'),fixHTML(d.code,d.error)+'<div class="acts" style="margin-top:14px"><button class="btn sec" data-do="again">再試一次</button></div>');
+  }catch(e){ trouble(e); }finally{ idn.busy=false; show($('#pin-load'),false); }
+}
+const cut=s=>s.replace('SHA256:','').match(/.{1,4}/g)||[];
+function paintFp(){
+  const me=idn.other?cut(idn.other):null, you=cut(idn.fp), bad=me?you.findIndex((g,i)=>g!==me[i]):-1;
+  text($('#fp-cap'),me?'上排是你貼的，下排是對方現在出示的。':'對方現在出示的指紋。貼上之後，會一組一組比給你看。');
+  html($('#fp'),you.map((g,i)=>'<li style="--i:'+i+'" class="'+(!me||bad>=0&&i>bad?'':i===bad?'n':'y')+'">'+'<span class="me">'+esc(me?me[i]||'':'')+'</span>'+'<span>'+esc(g)+'</span></li>').join(''));
+}
+$('#f-fp').oninput=compare;
+function compare(){
+  const v=$('#f-fp').value, m=v.match(/SHA256:([A-Za-z0-9+/]{43})/), same=!!m&&m[0]===idn.fp;
+  if(idn.other!==(m?.[0]||'')){ idn.other=m?.[0]||''; paintFp(); }
+  $('#fp-res').style.setProperty('--n',cut(idn.fp).findIndex((g,i)=>g!==cut(m?.[0]||'')[i]));
+  $('#b-trust').disabled=!same; const wrong=!!m&&!same; show($('#eye'),!wrong);
+  html($('#fp-res'),!v.trim()||same?'':!m?'<div class="note wait">這一行不完整。它應該包含 <code>SHA256:</code> 和後面 43 個字。</div>':DIFF);
+  if(m) say(same?'指紋完全一樣':'指紋不一樣，先不要連線');
+}
+const DIFF='<div class="note err late"><b>不一樣，先不要連線</b><p>Wisp 沒有儲存任何東西。常見原因是複製到別台電腦的那一行，或路由器轉到了別台機器。都檢查過還是不同，就可能有人在中間假冒。</p><div class="acts" style="margin-top:12px"><button class="btn sec sm" data-do="again">重新取得指紋</button><button class="btn sec sm" data-wiz="4">檢查路由器設定</button></div></div>';
+const trust=b=>busy(b,async()=>{
+  const d=await api('/api/trust','POST',{fingerprint:idn.fp});
+  if(!d.ok){ html($('#fp-res'),fixHTML(d.code,d.error)); return; }
+  idn.redo=false; $('#f-fp').value=''; await act('/api/control?action=connect'); await tick(); $('#t5').focus();
+});
+$('#b-trust').onclick=e=>trust(e.currentTarget); $('#b-eye').onclick=e=>trust(e.currentTarget);
+$('#b-diff').onclick=()=>html($('#fp-res'),DIFF);
+$('#b-finish').onclick=()=>{ settled=true; document.cookie='wisp_step=;max-age=0'; motion(()=>setView('home','dash')); };
+
+/* ---------- 設定 ---------- */
+function paintSettings(){
+  const c=st.config; if(!c) return;
+  html($('#s-target'),[['網址',c.host],['登入名稱',c.user],['連線方式',c.wssUrl?'加密網頁連線，'+c.wssUrl:'直接連線，'+c.port+' 埠'],['線路',c.forwards.map(f=>'從 Mac 的 '+f.remote+' 埠，通到這台的 '+f.local+' 埠').join('、')]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join(''));
+}
+let keepDirty=false;
+function paintKeep(){ const m=$('[name=keep]:checked')?.value; show($('#keep-more'),m==='daily'||m==='idle'); show($('#w-time'),m==='daily'); show($('#b-keep'),keepDirty); }
+function loadKeep(){ const k=st.config?.keep; if(!k) return; if(keepDirty){ $('#keep-res').textContent='剛才的修改還沒儲存'; return paintKeep(); } $$('[name=keep]').forEach(r=>r.checked=r.value===k.mode); if(k.time)$('#f-time').value=k.time; if(k.minutes)$('#f-min').value=k.minutes; show($('#keep-custom'),k.mode==='custom'); text($('#keep-cron'),k.cron||''); $('#keep-res').textContent=''; paintKeep(); }
+$('#form-keep').oninput=()=>{ keepDirty=true; $('#keep-res').textContent=''; paintKeep(); };
+$('#form-keep').onsubmit=async e=>{ e.preventDefault(); const mode=$('[name=keep]:checked')?.value; if(!mode||mode==='custom') return;
+  await busy(e.submitter,async()=>{ const d=await api('/api/keep','POST',{mode,minutes:+$('#f-min').value,time:$('#f-time').value}); if(d.ok) keepDirty=false; await tick(); paintKeep();
+  html($('#keep-res'),!d.ok?esc(d.error):st.stale?'已儲存，<button type="button" class="link" data-connect>重新接通</button>後生效。':'已儲存'); }); };
+async function loadLogs(){ const l=await api('/api/logs'); $('#logs').textContent=l.lines.join('\n')||'還沒有紀錄'; $('#logs').scrollTop=1e9; }
+let saved='';
+async function loadCfg(force){ if(!force&&$('#cfg').value!==saved) return; const c=await api('/api/config'); $('#cfg').value=c.text||''; saved=$('#cfg').value; text($('#cfg-path'),c.path||''); }
+$('#adv').ontoggle=()=>{ if($('#adv').open) Promise.all([loadCfg(),loadLogs()]).catch(trouble); };
+$('#b-cfg-re').onclick=()=>loadCfg(true).catch(trouble);
+$('#b-logs').onclick=()=>loadLogs().catch(trouble);
+$('#b-cfg').onclick=e=>busy(e.currentTarget,async()=>{ const d=await api('/api/config','PUT',{text:$('#cfg').value}); if(d.ok) saved=$('#cfg').value; $('#cfg-res').textContent=d.ok?'已儲存':'沒有儲存：'+d.error; await tick(); });
+$('#b-report').onclick=e=>{ const b=e.currentTarget; api('/api/logs').then(l=>{ const {events,...s}=st; copy('Wisp 診斷報告 '+new Date().toLocaleString('zh-TW')+'\n\n狀態\n'+JSON.stringify(s,null,1)+'\n\n最近動態\n'+events.map(x=>when(x.at)+' '+(KIND[x.kind]?.(x)??x.kind)).join('\n')+'\n\n執行紀錄\n'+l.lines.slice(-60).join('\n'),b); }).catch(trouble); };
+
+/* ---------- 共用 ---------- */
+function trouble(e){ if(e instanceof Gone) off(true); else oops(e.message); }
+/* 忙碌時不用 disabled：那會讓鍵盤焦點掉回頁首 */
+document.addEventListener('click',e=>{ if(e.target.closest('[aria-busy=true]')){ e.preventDefault(); e.stopImmediatePropagation(); } },true);
+async function busy(b,f){
+  if(b.hasAttribute('aria-busy')) return; const had=document.activeElement===b;
+  b.setAttribute('aria-busy','true'); oops('');
+  try{ await f(); }catch(e){ trouble(e); }finally{ b.removeAttribute('aria-busy'); paint(); if(had&&(document.activeElement===document.body||!b.offsetParent)) heading()?.focus({preventScroll:true}); }
+}
+async function copy(t,b,done='已複製'){
+  try{ await navigator.clipboard.writeText(t); }catch{ const a=document.createElement('textarea'); a.value=t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }
+  const o=b._o??=b.textContent; b.textContent=done; say(done); clearTimeout(b._t); b._t=setTimeout(()=>b.textContent=o,2600);
+}
+let guide=null;
+async function loadGuide(){
+  if(guide||!st.configured) return; let g; try{ g=await api('/api/guide'); }catch(e){ return trouble(e); }
+  if(!g.ok) return oops(fix(g.code)[0]+'。'+(g.error||'')); guide=g;
+  for(const [id,v] of Object.entries({win:g.windows,fw:g.firewall,mac:g.macCommand,inst:g.macInstall,fp:g.fingerprint,sftp:g.sftp})) $('#c-'+id).textContent=v;
+  paint();
+}
+const DO={
+  again:async()=>{ $('#t5').focus(); await loadIdentity(); },
+  repin:()=>{ idn.redo=true; go(5); },
+  port:()=>openWiz(1,'#custom'),
+  settings:()=>motion(()=>{ setView('settings'); $('#adv').open=true; }),
+  copymac:async b=>{ await loadGuide(); if(guide) await copy(guide.macCommand,b,'已複製，到 Mac 的終端機貼上'); },
+  rekey:b=>busy(b,async()=>{ if((await act('/api/key')).ok){ guide=null; await tick(); openWiz(3); } }),
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b||b.disabled) return; const d=b.dataset;
+  if(d.copy) copy($('#'+d.copy).textContent,b);
+  else if(d.view) motion(()=>setView(d.view,d.view==='home'&&settled?'dash':undefined));
+  else if(d.do) DO[d.do](b);
+  else if(d.wiz) openWiz(+d.wiz);
+  else if(d.go){ idn.redo=false; go(+d.go); }
+  else if('repin' in d) DO.repin();
+  else if('connect' in d) busy(b,()=>control('connect'));
+  else if('auto' in d) busy(b,async()=>{ await act('/api/autostart?action='+(st.autostart.on?'off':'on')); await tick(); });
+});
+$('#d-act').onclick=e=>busy(e.currentTarget,async()=>acts.a.run()); $('#d-act2').onclick=e=>busy(e.currentTarget,async()=>acts.b.run()); $('#d-act3').onclick=e=>busy(e.currentTarget,async()=>acts.c.run());
+$('#go-start').onclick=()=>go(1);
+$('#b-back').onclick=()=>motion(()=>setView('home','dash'));
+$('#b-hello').onclick=()=>motion(()=>setView('home',settled?'dash':'hello'));
+
+/* 開場故事：三拍，演完就停 */
+let beatT, playing=false;
+function beat(i){ $('#story').dataset.beat=i; $$('.beats li').forEach((l,k)=>l.toggleAttribute('data-on',k<i)); }
+function endStory(){ clearTimeout(beatT); playing=false; text($('#replay'),'再看一次'); }
+function story(){
+  clearTimeout(beatT); if(calm.matches){ beat(3); show($('#replay'),false); return; }
+  playing=true; text($('#replay'),'停止動畫'); beat(0);
+  const seq=[[300,()=>beat(1)],[1250,()=>beat(2)],[1250,()=>beat(3)],[2400,endStory]]; let i=0;
+  const next=()=>{ if(i<seq.length) beatT=setTimeout(()=>{ seq[i++][1](); next(); },seq[i][0]); }; next();
+}
+$('#replay').onclick=()=>{ if(playing){ endStory(); beat(3); $('#story').classList.add('halt'); } else { $('#story').classList.remove('halt'); story(); } };
+
+/* ---------- 畫面切換與輪詢 ---------- */
+let stale=0, st=null, view='home', home='', settled=false, skew=0, booted=false;
+const now=()=>Date.now()+skew;
+const heading=()=>{ const on=view==='home'?home:view; return on==='wiz'?$('.step[data-step="'+step+'"] h2'):$('#v-'+on+' h1'); };
+function setView(v,h){
+  view=v; if(h) home=h;
+  const on=v==='home'?home:v;
+  for(const k of ['hello','wiz','dash','settings','help']) show($('#v-'+k),k===on);
+  $$('nav button').forEach(b=>b.dataset.view===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  if(on==='hello') story(); if(on==='settings') loadKeep();
+  if(on==='dash'){ loadGuide(); $('#d-fields').open=!filled()&&!st.lastStay&&st.state==='CONNECTED'&&st.checks.local; show($('#d-filled'),!filled()&&!st.lastStay); }
+  paint(); scrollTo(0,0);
+  if(booted) heading()?.focus({preventScroll:true}); booted=true;
+}
+function paint(){
+  if(!st) return;
+  document.title=(!st.configured?'':{CONNECTED:'已接通',OPENING:'連線中'}[st.state]||(st.reason==='stopped'?'已暫停':'Mac 進不來'))+(st.configured?' · ':'')+'Wisp';
+  paintScene(); if(home==='wiz') paintWiz(); if(home==='dash') paintDash(); if(view==='settings') paintSettings();
+  if(view==='help'){ const s=st.configured||st.configError?situation():{}, bad=!!s.code||!!(s.act&&st.state==='CONNECTED'); show($('#h-now'),bad&&settled); text($('#h-now-t'),bad?'現在的狀況：'+s.t:''); }
+  $$('[role=switch]').forEach(b=>b.setAttribute('aria-checked',!!st.autostart.on));
+}
+/* 程式關了就不留任何看似正常的畫面 */
+function off(gone){ if($('#v-off').hidden!==gone) return; show($('#v-off'),gone); for(const c of ['header nav','#oops']) if(gone) show($(c),false); if(gone) for(const k of ['hello','wiz','dash','settings','help']) show($('#v-'+k),false); else { show($('nav'),true); setView(view); } }
+async function tick(){
+  try{ st=await api('/api/status'); }catch(e){ if(e instanceof Gone) off(true); else if(++stale>=2) oops('狀態無法更新，畫面可能是舊的。'+e.message); return; }
+  if(stale>=2) oops(''); stale=0; skew=st.now-Date.now(); off(false);
+  if(!home){
+    const d=doneSteps();
+    if(!st.hasConfig||(!st.configured&&!st.configError)) setView('home','hello');
+    else if(st.configError||(st.lastConnect&&st.checks.pinned)||st.code==='host_changed'){ settled=true; setView('home','dash'); }
+    else if(st.checks.pinned) go(st.state==='CONNECTED'?6:5);
+    else { const i=d.slice(0,2).findIndex(x=>!x), k=+(document.cookie.match(/wisp_step=(\d)/)||[])[1]||3; go(i<0?Math.min(Math.max(k,3),5):i+1); }
+    return;
+  }
+  paint();
+}
+(async function loop(){ await tick(); setTimeout(loop,document.hidden?8000:st?.state==='OPENING'||home==='wiz'?1200:2500); })();
+setInterval(()=>{ if(st?.nextRetry&&!document.hidden) paint(); },1000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) tick(); });
 </script>
 </body>
 </html>

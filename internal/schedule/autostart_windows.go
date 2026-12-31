@@ -6,11 +6,12 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strings"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"lrssh/internal/proc"
 )
 
 // TaskName 為 Task Scheduler 中的工作名稱。
@@ -72,8 +73,8 @@ func AutostartEntries() (reg, task *Entry, err error) {
 			}
 		}
 	}
-	if out, qerr := exec.Command("schtasks", "/Query", "/TN", TaskName, "/XML").Output(); qerr == nil {
-		task = parseTaskXML(decodeOEM(out))
+	if out, qerr := proc.Command("schtasks", "/Query", "/TN", TaskName, "/XML").Output(); qerr == nil {
+		task = parseTaskXML(proc.DecodeOEM(out))
 	}
 	return reg, task, nil
 }
@@ -106,23 +107,6 @@ func parseTaskXML(s string) *Entry {
 		return &Entry{}
 	}
 	return parseCommandLine(fmt.Sprintf(`"%s" %s`, strings.Trim(t.Command, `"`), t.Arguments))
-}
-
-// decodeOEM 將主控台程式以 OEM 字碼頁（如 cp950）輸出的內容轉為 UTF-8。
-func decodeOEM(b []byte) string {
-	const cpOEM = 1 // CP_OEMCP
-	if len(b) == 0 {
-		return ""
-	}
-	n, err := windows.MultiByteToWideChar(cpOEM, 0, &b[0], int32(len(b)), nil, 0)
-	if err != nil || n == 0 {
-		return string(b)
-	}
-	w := make([]uint16, n)
-	if _, err := windows.MultiByteToWideChar(cpOEM, 0, &b[0], int32(len(b)), &w[0], n); err != nil {
-		return string(b)
-	}
-	return windows.UTF16ToString(w)
 }
 
 // --- 登錄檔 Run 鍵（免 admin，以 Windows API 直接寫，無引號解析問題）---
@@ -164,7 +148,7 @@ func registryInstalled() (bool, error) {
 // --- Task Scheduler（選用，可能需較高權限）---
 
 func installTask(exe, cfg, mode string) error {
-	out, err := exec.Command("schtasks", "/Create",
+	out, err := proc.Command("schtasks", "/Create",
 		"/SC", "ONLOGON", "/TN", TaskName, "/TR", commandLine(exe, cfg, mode),
 		"/RL", "LIMITED", "/F",
 	).CombinedOutput()
@@ -176,7 +160,7 @@ func installTask(exe, cfg, mode string) error {
 }
 
 func removeTask() error {
-	out, err := exec.Command("schtasks", "/Delete", "/TN", TaskName, "/F").CombinedOutput()
+	out, err := proc.Command("schtasks", "/Delete", "/TN", TaskName, "/F").CombinedOutput()
 	if err != nil {
 		// 不存在時 schtasks 回非 0；不視為錯誤。
 		if strings.Contains(string(out), "cannot find") || strings.Contains(string(out), "找不到") {
@@ -188,5 +172,5 @@ func removeTask() error {
 }
 
 func taskInstalled() bool {
-	return exec.Command("schtasks", "/Query", "/TN", TaskName).Run() == nil
+	return proc.Command("schtasks", "/Query", "/TN", TaskName).Run() == nil
 }

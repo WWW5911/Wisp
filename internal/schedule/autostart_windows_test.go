@@ -8,7 +8,7 @@ import (
 )
 
 func TestParseAutostart(t *testing.T) {
-	const exe, cfg = `C:\John Doe\lrssh-tray.exe`, `D:\設定 檔\lrssh.json`
+	const exe, cfg = `C:\John Doe\Wisp.exe`, `D:\設定 檔\lrssh.json`
 	want := Entry{Exe: exe, Config: cfg}
 
 	if got := parseCommandLine(commandLine(exe, cfg, "--tray")); *got != want {

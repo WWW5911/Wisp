@@ -3,9 +3,10 @@ package keystore
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"lrssh/internal/proc"
 )
 
 // SaveEncrypted 以 DPAPI 加密 plaintext 後寫入 path（權限 0600）。
@@ -41,7 +42,7 @@ func GenerateEd25519(sshKeygenPath, comment string) (priv, pub []byte, err error
 	defer os.RemoveAll(dir)
 
 	kf := filepath.Join(dir, "k")
-	out, err := exec.Command(sshKeygenPath, "-t", "ed25519", "-N", "", "-C", comment, "-f", kf).CombinedOutput()
+	out, err := proc.Command(sshKeygenPath, "-t", "ed25519", "-N", "", "-C", comment, "-f", kf).CombinedOutput()
 	if err != nil {
 		return nil, nil, fmt.Errorf("ssh-keygen 失敗: %v: %s", err, strings.TrimSpace(string(out)))
 	}
@@ -55,8 +56,12 @@ func GenerateEd25519(sshKeygenPath, comment string) (priv, pub []byte, err error
 }
 
 // AuthorizedKeysLine 依公鑰組出 B 端 authorized_keys 行（最小權限：僅可做 port-forward）。
+//   - restrict 不會禁止執行指令，故以 command= 把任何指令換成 false。
+//   - port-forwarding 也允許 -L（由 A 連進 B 的內部服務），故以 permitopen 限到一個無用的位址。
+//
+// 通道以 ssh -N -R 建立，兩者都不影響。（permitopen 不可寫 "none"，會導致認證失敗。）
 func AuthorizedKeysLine(pub []byte) string {
-	return "restrict,port-forwarding " + strings.TrimSpace(string(pub))
+	return `restrict,port-forwarding,permitopen="localhost:1",command="/usr/bin/false" ` + strings.TrimSpace(string(pub))
 }
 
 // PublicFromPrivate 由私鑰內容還原公鑰（ssh-keygen -y），用於 .pub 遺失時復原。
@@ -70,7 +75,7 @@ func PublicFromPrivate(sshKeygenPath string, priv []byte) ([]byte, error) {
 	if err := os.WriteFile(kf, priv, 0o600); err != nil {
 		return nil, err
 	}
-	out, err := exec.Command(sshKeygenPath, "-y", "-f", kf).Output()
+	out, err := proc.Command(sshKeygenPath, "-y", "-f", kf).Output()
 	if err != nil {
 		return nil, fmt.Errorf("ssh-keygen -y 失敗: %v", err)
 	}

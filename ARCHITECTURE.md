@@ -70,6 +70,12 @@ ssh.exe
 
 ## 4. 重連策略（supervisor，由本工具定義）
 
+**狀態**：`CLOSED → OPENING → CONNECTED`，失敗後在 `WAITING` 等退避時間，連續多次失敗為 `DEGRADED`。
+- 進度取自 `ssh -v` 的輸出（找到主機 → 確認身分 → 轉發建立），只有 ssh 回報轉發成功才算 `CONNECTED`。
+  不看 TCP 連線，因為走 ProxyCommand 時 ssh.exe 自己沒有對外連線。
+- 失敗歸類為固定代碼（`timeout`、`auth`、`host_changed`…，見 `supervisor/diagnose.go`），介面再翻成白話。
+- 重試也不會好的失敗（host key 改變或未確認、金鑰打不開）直接停止，等使用者處理。
+
 **健康判定**
 - 子行程存活監看：`ssh.exe` 行程 exit → 立即判為斷線。
 - 連線存活：靠 `ServerAliveInterval=30 / CountMax=3`（90s 無回應 ssh 自行退出）。
@@ -90,8 +96,8 @@ ssh.exe
 - 來源：Windows IP Helper `GetTcpTable2`（或 `GetPerTcpConnectionEStats` 取得精確收發位元組），
   鎖定 `ssh.exe` PID 對 `B:443` 的連線，週期（預設 5s）取樣。
 - 計算：上/下行累計位元組、即時速率（KB/s），供 F4 顯示。
-- 閒置：滑動窗（預設 300s）內總增量 < 門檻（預設 8 KB，可調）→ 判閒置 → 關閉通道。
-  - 門檻需高於 keepalive 自身流量（ServerAlive 心跳很小），避免誤判「有連線但沒實際使用」為有流量。
+- 閒置：`idle.window_seconds` 秒內沒有任何使用中的 session → 關閉通道。預設 0，代表一直保持。
+  - 以 session 數而非流量判斷，備份傳輸期間持有 session，不會中途被關。
 
 ## 6. 安全模型（N2）
 
@@ -101,7 +107,7 @@ ssh.exe
 - B 端帳號收斂（`sshd_config` / `authorized_keys` 選項）：
   ```
   # authorized_keys 前綴
-  restrict,port-forwarding,command="/usr/sbin/nologin" ssh-ed25519 AAAA... tunnel
+  restrict,port-forwarding,permitopen="localhost:1",command="/usr/bin/false" ssh-ed25519 AAAA... tunnel
   # sshd_config
   Match User tunnel
       PasswordAuthentication no
@@ -117,7 +123,7 @@ ssh.exe
 - daemon 讀 `schedule.open_cron`，以 `schedule.Loop` 驅動：等到下個 cron 時間 → 開通道
   → （閒置關閉後）回迴圈等下次。通道開著期間 cron 到點自然略過（正忙）。
 - cron「下次時間」計算用 `robfig/cron/v3`（標準 5 欄位）。
-- `open_cron` 留空 → 不排程，開機即維持（搭配 `idle.window_seconds=0` 可永不自動關）。
+- `open_cron` 留空 → 不排程，開機即維持（`idle.window_seconds=0` 為預設，不自動關）。
 
 **開機自啟（N5）**：`lrssh --install / --uninstall / --status`，兩種方式：
 - **registry（預設，免系統管理員）**：寫 HKCU `…\CurrentVersion\Run`，以 `x/sys/windows/registry`
@@ -137,8 +143,7 @@ forwards:                                   # 多埠
   - { remote: 7022, local: 22 }
   - { remote: 7389, local: 3389 }
 idle:
-  window_seconds: 300
-  min_kb: 8
+  window_seconds: 0                        # 0 = 一直保持；>0 = 閒置這麼多秒後關閉
 schedule:
   open_cron: "0 9 * * *"                    # 範例：每天 09:00 開
 reconnect:
@@ -158,12 +163,14 @@ reconnect:
       AttachConsole 保留 CLI；ssh 子行程 CREATE_NO_WINDOW。
 - [x] 金鑰管理：`--keygen`（ssh-keygen 產 ed25519 + DPAPI 加密存放 + authorized_keys 行）、
       執行時解密到暫存檔、`--pin-host`（accept-new 記錄 host key + 指紋）。
-- [ ] daemon 單一實例鎖（具名 mutex）。
-- [ ] 真 ssh-over-WSS 端到端測試（需 sshd；見 server/README.md §5）。
+- [x] daemon 單一實例鎖；第二次開啟會叫出既有畫面。
+- [x] `webui`：設定精靈（先核對指紋才寫入 known_hosts）、首頁、設定、說明。
+- [x] ssh-over-WSS 端到端（真 ssh.exe 對模擬 sshd）。
+- [ ] 在實體 Mac 上跑完整精靈與 `setup-macos.sh`。
 - [ ] tray 圖示/選單的桌面目視驗證（無頭環境無法確認）。
 
 ### 測試現況
 - `go test ./...`：config（BOM 容錯）、sshrunner（參數/ProxyCommand 組裝）、
   stats（syscall 解析）、transport（WSS 端到端往返）、schedule（cron 迴圈/解析）皆綠。
 - 手動實測：registry 自啟 install/status/uninstall round-trip 正常。
-- 未測：真實 ssh 握手走 WSS（本機 sshd 需 admin 安裝，暫緩）。
+- 未測：實體 Mac 的 sshd（目前以模擬 sshd 驗證握手、轉發、指紋改變與授權失敗）。

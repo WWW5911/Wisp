@@ -11,32 +11,15 @@ type Target struct {
 	Port int
 }
 
-// Sample 為一次取樣結果。
-type Sample struct {
-	Connected      bool // ssh 對 B 有 ESTABLISHED 連線
-	ActiveSessions int  // ssh 對轉發目標的 ESTABLISHED 連線數（使用中的 session）
-}
-
-// Monitor 針對特定 ssh 行程觀察連線狀態。
+// Monitor 計算特定 ssh 行程目前服務中的轉發 session 數。
 type Monitor struct {
-	pid        uint32
-	serverIPs  map[string]bool
-	serverPort uint16
-	targets    map[string]bool // "ip|port"
+	pid     uint32
+	targets map[string]bool // "ip|port"
 }
 
-// NewMonitor 建立觀察器。serverHost 可為主機名或 IP。
-func NewMonitor(pid int, serverHost string, serverPort int, targets []Target) (*Monitor, error) {
-	sIPs, err := resolveSet(serverHost)
-	if err != nil {
-		return nil, fmt.Errorf("解析 server 位址失敗: %w", err)
-	}
-	m := &Monitor{
-		pid:        uint32(pid),
-		serverIPs:  sIPs,
-		serverPort: uint16(serverPort),
-		targets:    map[string]bool{},
-	}
+// NewMonitor 建立觀察器；pid 為 ssh 行程。
+func NewMonitor(pid int, targets []Target) (*Monitor, error) {
+	m := &Monitor{pid: uint32(pid), targets: map[string]bool{}}
 	for _, t := range targets {
 		ips, err := resolveSet(t.Host)
 		if err != nil {
@@ -49,25 +32,19 @@ func NewMonitor(pid int, serverHost string, serverPort int, targets []Target) (*
 	return m, nil
 }
 
-// Sample 取一次連線快照並彙整。
-func (m *Monitor) Sample() (Sample, error) {
+// Sessions 回傳 ssh 對轉發目標的 ESTABLISHED 連線數，即 Mac 目前連進來幾條。
+func (m *Monitor) Sessions() (int, error) {
 	conns, err := Snapshot()
 	if err != nil {
-		return Sample{}, err
+		return 0, err
 	}
-	var s Sample
+	n := 0
 	for _, c := range conns {
-		if c.PID != m.pid || !c.Established() {
-			continue
-		}
-		if m.serverIPs[c.RemoteIP.String()] && c.RemotePort == m.serverPort {
-			s.Connected = true
-		}
-		if m.targets[key(c.RemoteIP.String(), c.RemotePort)] {
-			s.ActiveSessions++
+		if c.PID == m.pid && c.Established() && m.targets[key(c.RemoteIP.String(), c.RemotePort)] {
+			n++
 		}
 	}
-	return s, nil
+	return n, nil
 }
 
 func resolveSet(host string) (map[string]bool, error) {
@@ -83,9 +60,10 @@ func resolveSet(host string) (map[string]bool, error) {
 	for _, ip := range ips {
 		out[ip.String()] = true
 	}
-	// localhost 保險：補上 IPv4 loopback。
+	// localhost 保險：補上兩種 loopback。
 	if host == "localhost" {
 		out["127.0.0.1"] = true
+		out["::1"] = true
 	}
 	return out, nil
 }

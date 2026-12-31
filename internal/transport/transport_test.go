@@ -45,7 +45,7 @@ func TestWSSRoundTrip(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	stdinR, stdinW := io.Pipe()  // 測試寫入 -> client stdin
+	stdinR, stdinW := io.Pipe()   // 測試寫入 -> client stdin
 	stdoutR, stdoutW := io.Pipe() // client stdout -> 測試讀取
 
 	clientDone := make(chan error, 1)
@@ -59,7 +59,7 @@ func TestWSSRoundTrip(t *testing.T) {
 	if _, err := rand.Read(payload); err != nil {
 		t.Fatalf("rand: %v", err)
 	}
-	go func() { stdinW.Write(payload); }()
+	go func() { stdinW.Write(payload) }()
 
 	got := make([]byte, len(payload))
 	if _, err := io.ReadFull(stdoutR, got); err != nil {

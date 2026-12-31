@@ -13,7 +13,7 @@ type Entry struct {
 }
 
 // Launches 回報此項目是否會以 cfgPath 啟動，且執行檔仍存在。
-// 不比對執行檔名稱：自啟通常註冊 lrssh-tray，而診斷由 lrssh 執行。
+// 不比對執行檔名稱：自啟通常註冊 Wisp，而診斷由 lrssh 執行。
 func (e *Entry) Launches(cfgPath string) bool {
 	if e == nil || e.Exe == "" || e.Config == "" {
 		return false

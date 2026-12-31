@@ -10,6 +10,7 @@ import (
 	"lrssh/internal/config"
 	"lrssh/internal/keystore"
 	"lrssh/internal/schedule"
+	"lrssh/internal/sshrunner"
 )
 
 func mark(ok bool) string {
@@ -73,7 +74,7 @@ func runDoctor(cfgPath string) {
 		unedited:   cfg.Server.UneditedFields(),
 		keyErr:     checkKey(cfg.Server),
 		defaultKey: fileExists(config.ResolvePath(cfgPath, config.DefaultIdentityDPAPI)),
-		pinned:     hostPinned(cfg),
+		pinned:     sshrunner.HostPinned(cfg),
 	}
 	reg, task, _ := schedule.AutostartEntries()
 	st.autostart = reg.Launches(cfgPath) || task.Launches(cfgPath)
@@ -147,10 +148,10 @@ func nextSteps(st doctorState) string {
 
 	case !st.autostart:
 		p("  1) 前景試跑：     lrssh --daemon %s   （應看到 state -> CONNECTED）", cfgArg)
-		p("  2) 設定登入自啟： lrssh-tray --install --tray %s", cfgArg)
+		p("  2) 設定登入自啟： Wisp --install --tray %s", cfgArg)
 
 	default:
-		p("  一切就緒。啟動： lrssh-tray --tray %s", cfgArg)
+		p("  一切就緒。啟動： Wisp --tray %s", cfgArg)
 	}
 	return b.String()
 }

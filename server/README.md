@@ -16,7 +16,7 @@ A 端 ssh --(ProxyCommand: lrssh --wstunnel)--> wss://b/tunnel
 sudo useradd -m -s /usr/sbin/nologin tunnel
 sudo -u tunnel mkdir -p /home/tunnel/.ssh
 # 把 A 端公鑰放入，並加上限制前綴：
-echo 'restrict,port-forwarding ssh-ed25519 AAAA...A端公鑰... lrssh' \
+echo 'restrict,port-forwarding,permitopen="localhost:1",command="/usr/bin/false" ssh-ed25519 AAAA...A端公鑰... lrssh' \
   | sudo tee /home/tunnel/.ssh/authorized_keys
 sudo chown -R tunnel:tunnel /home/tunnel/.ssh
 sudo chmod 700 /home/tunnel/.ssh && sudo chmod 600 /home/tunnel/.ssh/authorized_keys
@@ -97,4 +97,4 @@ A 端設定對應 `wss_url: "wss://b.example.com:443/tunnel"`。
 2. A：`lrssh.json` 設 `wss_url`、金鑰、known_hosts、forwards（如 `{remote:7022, local:22}`）。
 3. A：`lrssh --daemon`，觀察日誌出現 `state -> CONNECTED`。
 4. B：`ssh -p 7022 <A上的使用者>@localhost` → 應連入 A。
-5. 停止所有 ssh session，等 `idle.window_seconds` → A 日誌應出現「閒置關閉」。
+5. 停止所有 ssh session，把 `idle.window_seconds` 設為大於 0，等過這段時間 → A 日誌應出現「閒置關閉」。

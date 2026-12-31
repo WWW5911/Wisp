@@ -1,6 +1,6 @@
 #!/bin/bash
 # B 端（macOS）一次性安裝：wsserver 自帶 TLS 聽 443，橋接到本機 sshd。
-# 用法：把 lrssh-darwin-amd64、domain.cert.pem、private.key.pem 放同一資料夾，
+# 用法：解壓 Mac 版發布包，把 domain.cert.pem、private.key.pem 放進同一資料夾，
 #       然後在該資料夾執行：  sudo bash setup-macos.sh
 set -euo pipefail
 
@@ -8,8 +8,24 @@ PREFIX=/usr/local/bin
 ETC=/usr/local/etc/lrssh
 PLIST=/Library/LaunchDaemons/com.lrssh.wsserver.plist
 
+# 執行檔：發布包內名為 lrssh；自行編譯則依晶片取 lrssh-darwin-*。
+case "$(uname -m)" in
+  arm64) ARCH=arm64 ;;
+  *)     ARCH=amd64 ;;
+esac
+BIN=./lrssh
+[ -f "$BIN" ] || BIN="./lrssh-darwin-$ARCH"
+
+for f in "$BIN" ./domain.cert.pem ./private.key.pem; do
+  if [ ! -f "$f" ]; then
+    echo "!! 找不到 $f，請把它放到這個資料夾（$(pwd)）後再執行一次。" >&2
+    exit 1
+  fi
+done
+
 echo ">> 安裝 binary 到 $PREFIX/lrssh"
-install -m 0755 ./lrssh-darwin-amd64 "$PREFIX/lrssh"
+mkdir -p "$PREFIX"
+install -m 0755 "$BIN" "$PREFIX/lrssh"
 xattr -d com.apple.quarantine "$PREFIX/lrssh" 2>/dev/null || true
 
 echo ">> 安裝憑證到 $ETC"

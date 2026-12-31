@@ -30,15 +30,15 @@ var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 type Forward struct {
 	Remote    int    `json:"remote"`               // B 端監聽埠
 	Local     int    `json:"local"`                // A 端目標埠
-	LocalHost string `json:"local_host,omitempty"` // A 端目標主機，預設 localhost
+	LocalHost string `json:"local_host,omitempty"` // A 端目標主機，預設 127.0.0.1
 }
 
 // Server 為 B 端（固定 IP）連線資訊
 type Server struct {
-	Host           string `json:"host"`
-	Port           int    `json:"port"`  // B 的 ssh 埠；WSS 模式下此值僅供 known_hosts 標示
-	User           string `json:"user"`
-	IdentityFile   string `json:"identity_file,omitempty"`
+	Host         string `json:"host"`
+	Port         int    `json:"port"` // B 的 ssh 埠；WSS 模式下此值僅供 known_hosts 標示
+	User         string `json:"user"`
+	IdentityFile string `json:"identity_file,omitempty"`
 	// IdentityDPAPI 若設定，私鑰以 DPAPI 加密存放於此路徑；執行時解密到暫存檔供 ssh 使用。
 	// 優先於 IdentityFile。以 lrssh --keygen 產生。
 	IdentityDPAPI  string `json:"identity_dpapi,omitempty"`
@@ -55,7 +55,7 @@ type Server struct {
 
 // Idle 閒置關閉設定
 type Idle struct {
-	WindowSeconds int `json:"window_seconds"` // 滑動窗秒數
+	WindowSeconds int `json:"window_seconds"` // 無人使用多久後關閉（秒）；0 = 一直保持連線
 	MinKB         int `json:"min_kb"`         // 窗內增量低於此 KB 判閒置
 }
 
@@ -163,9 +163,6 @@ func (c *Config) applyDefaults() {
 	if c.Server.Port == 0 {
 		c.Server.Port = 22
 	}
-	if c.Idle.WindowSeconds == 0 {
-		c.Idle.WindowSeconds = 300
-	}
 	if c.Idle.MinKB == 0 {
 		c.Idle.MinKB = 8
 	}
@@ -176,8 +173,10 @@ func (c *Config) applyDefaults() {
 		c.Reconnect.DegradedAfterFailures = 10
 	}
 	for i := range c.Forwards {
-		if c.Forwards[i].LocalHost == "" {
-			c.Forwards[i].LocalHost = "localhost"
+		// 固定用 IPv4：Windows 的 ssh 對 localhost 會先試 ::1，即使沒人在聽也當作
+		// 已連上，只聽 IPv4 的服務就會變成「連得到卻拿不到資料」。
+		if h := c.Forwards[i].LocalHost; h == "" || strings.EqualFold(h, "localhost") {
+			c.Forwards[i].LocalHost = "127.0.0.1"
 		}
 	}
 	if c.SSHPath == "" {
@@ -242,7 +241,7 @@ func Sample() []byte {
 			{Remote: 7022, Local: 22, LocalHost: "localhost"},
 			{Remote: 7389, Local: 3389, LocalHost: "localhost"},
 		},
-		Idle:      Idle{WindowSeconds: 300, MinKB: 8},
+		Idle:      Idle{WindowSeconds: 0, MinKB: 8},
 		Reconnect: Reconnect{MaxBackoffSeconds: 60, DegradedAfterFailures: 10},
 		Schedule:  Schedule{OpenCron: ""},
 	}

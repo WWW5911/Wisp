@@ -13,6 +13,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -32,6 +34,7 @@ import (
 	"lrssh/internal/keystore"
 	"lrssh/internal/logbuf"
 	"lrssh/internal/manager"
+	"lrssh/internal/proc"
 	"lrssh/internal/schedule"
 	"lrssh/internal/singleton"
 	"lrssh/internal/sshrunner"
@@ -48,8 +51,8 @@ func main() {
 		cfgPath  = flag.String("config", "lrssh.json", "設定檔路徑")
 		showVer  = flag.Bool("version", false, "印出版本後結束")
 		daemon   = flag.Bool("daemon", false, "A 端：啟動守護行程（無頭）")
-		tray     = flag.Bool("tray", false, "A 端：啟動系統匣 GUI + 管理主控台")
-		guiMode  = flag.Bool("gui", false, "同 --tray：系統匣 + 管理主控台")
+		tray     = flag.Bool("tray", false, "A 端：啟動系統匣（設定完成後不主動開視窗，供登入自啟）")
+		guiMode  = flag.Bool("gui", false, "A 端：啟動系統匣並打開管理主控台")
 		doInit   = flag.Bool("init", false, "產生範例設定檔後結束")
 		keygen   = flag.Bool("keygen", false, "產生 ed25519 金鑰（DPAPI 加密存放）並印出 B 端 authorized_keys 行")
 		pinHost  = flag.Bool("pin-host", false, "首次連線以 accept-new 記錄 B 的 host key 並印出指紋")
@@ -102,7 +105,13 @@ func main() {
 	case *daemon:
 		runDaemon(*cfgPath, logger)
 	case *tray, *guiMode:
-		runTray(*cfgPath, logger, logs)
+		runTray(*cfgPath, !*guiMode, logger, logs) // --tray 供登入自啟：不主動彈出視窗
+	case doubleClicked():
+		// 從檔案總管雙擊：直接打開管理主控台，設定檔放在程式旁邊。
+		if exe, err := os.Executable(); err == nil {
+			*cfgPath = filepath.Join(filepath.Dir(exe), "lrssh.json")
+		}
+		runTray(*cfgPath, false, logger, logs)
 	default:
 		runGuide()
 	}
@@ -116,13 +125,14 @@ func runGuide() {
   lrssh --keygen          產生金鑰（DPAPI 加密）並印出 B 端 authorized_keys 行
   lrssh --pin-host        首次記錄 B 的 host key 指紋
   lrssh --daemon          啟動無頭守護
-  lrssh-tray --tray       啟動系統匣 GUI（含守護）
+  Wisp --gui              啟動系統匣並打開畫面（含守護）
   lrssh --install --tray  登入自啟
   lrssh --status          查詢自啟狀態
   lrssh --doctor          ★ 診斷目前狀態並告訴你下一步該做什麼
 
 B 端（有固定 IP）：見 server/README-macos.md（macOS）或 server/README.md。
 
+不想用命令列？雙擊 Wisp.exe，跟著畫面走即可。
 先跑： lrssh --doctor   它會依你目前的進度指路。
 `)
 }
@@ -159,7 +169,7 @@ func prepare(path string, logger *log.Logger) (*config.Config, schedule.Schedule
 		sched = s
 		logger.Printf("排程已啟用: %q", cfg.Schedule.OpenCron)
 	}
-	return cfg, sched, supervisor.New(cfg, logger)
+	return cfg, sched, supervisor.New(cfg, logger, nil)
 }
 
 func runKeygen(cfgPath string, logger *log.Logger) {
@@ -197,12 +207,6 @@ func runKeygen(cfgPath string, logger *log.Logger) {
 		cfg.Server.User, keystore.AuthorizedKeysLine(pub))
 }
 
-// hostPinned 回報 known_hosts 是否已有此伺服器的 host key。
-func hostPinned(cfg *config.Config) bool {
-	return cfg.Server.KnownHostsFile != "" &&
-		exec.Command(cfg.SSHKeygenPath(), "-F", cfg.Server.KnownHostsName(), "-f", cfg.Server.KnownHostsFile).Run() == nil
-}
-
 func runPinHost(cfgPath string, logger *log.Logger) {
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
@@ -227,10 +231,10 @@ func runPinHost(cfgPath string, logger *log.Logger) {
 	_ = cmd.Run() // 認證可能因 B 尚未加入公鑰而失敗，但 host key 於 KEX 階段即已記錄
 
 	kg := cfg.SSHKeygenPath()
-	if !hostPinned(cfg) {
+	if !sshrunner.HostPinned(cfg) {
 		logger.Fatalf("未能記錄 host key（B 是否可連線？傳輸設定是否正確？）")
 	}
-	out, _ := exec.Command(kg, "-l", "-F", cfg.Server.KnownHostsName(), "-f", cfg.Server.KnownHostsFile).CombinedOutput()
+	out, _ := proc.Command(kg, "-l", "-F", cfg.Server.KnownHostsName(), "-f", cfg.Server.KnownHostsFile).CombinedOutput()
 	fmt.Printf("已記錄 host key 至 %s：\n%s\n請帶外核對上述指紋無誤後，再執行 --daemon（之後將嚴格比對）。\n",
 		cfg.Server.KnownHostsFile, strings.TrimSpace(string(out)))
 }
@@ -256,20 +260,41 @@ func runDaemon(path string, logger *log.Logger) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	schedule.Loop(ctx, sched, sup, logger)
+	schedule.Loop(ctx, sched, sup, false, logger)
 	logger.Printf("已停止 (最終狀態 %s)", sup.State())
 }
 
-func runTray(path string, logger *log.Logger, logs *logbuf.Buffer) {
+// runTray 執行系統匣與管理主控台。quiet 為 true 時，設定完成後不主動打開視窗。
+func runTray(path string, quiet bool, logger *log.Logger, logs *logbuf.Buffer) {
 	logger.Printf("lrssh tray + 管理主控台 啟動")
-	defer lockSingleton(path, logger)()
+	path = absOr(path, logger)
+	urlFile := consoleFile(path)
+	rel, first, err := singleton.Acquire(path)
+	if err == nil && !first {
+		// 已經開著：叫出既有的視窗，而不是默默結束。
+		if b, err := os.ReadFile(urlFile); err == nil {
+			openConsole(string(b))
+			return
+		}
+		logger.Fatalf("另一個 lrssh 實例已在使用此設定（%s），結束", path)
+	}
+	if err == nil {
+		defer rel()
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	mgr := manager.New(path, logger)
-	if err := mgr.Start(); err != nil {
-		logger.Printf("通道啟動失敗（可在管理介面修正設定後重啟）: %v", err)
+	sshrunner.SweepTempKeys()
+	if cfg, err := config.Load(path); err != nil {
+		quiet = false
+		logger.Printf("尚無可用設定（請在管理介面完成設定）: %v", err)
+	} else if len(cfg.Server.UneditedFields()) > 0 {
+		quiet = false
+		logger.Printf("設定仍是範例值，先不連線")
+	} else if err := mgr.Start(false); err != nil {
+		logger.Printf("通道啟動失敗（可在管理介面修正設定後重連）: %v", err)
 	}
 
 	ui := webui.New(mgr, logs)
@@ -285,13 +310,30 @@ func runTray(path string, logger *log.Logger, logs *logbuf.Buffer) {
 		url = ui.URL()
 	}
 	if url != "" {
-		logger.Printf("管理主控台：%s", url)
-		openConsole(url)
+		// 供第二次開啟時找回這個視窗；檔案只有目前使用者能讀。
+		_ = os.MkdirAll(filepath.Dir(urlFile), 0o700)
+		if err := os.WriteFile(urlFile, []byte(url), 0o600); err == nil {
+			defer os.Remove(urlFile)
+		}
+		logger.Printf("管理主控台已就緒")
+		if !quiet {
+			openConsole(url)
+		}
 	}
 
 	gui.RunTray(ctx, mgr, stop, func() { openConsole(url) })
 	mgr.Stop()
 	logger.Printf("tray 已退出")
+}
+
+// consoleFile 為存放管理主控台網址的檔案，依設定檔區分。
+func consoleFile(cfgPath string) string {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		dir = os.TempDir()
+	}
+	sum := sha256.Sum256([]byte(strings.ToLower(cfgPath)))
+	return filepath.Join(dir, "Wisp", hex.EncodeToString(sum[:8])+".url")
 }
 
 // openConsole 以瀏覽器開啟管理主控台；優先用 Edge/Chrome 的 app 視窗模式。
@@ -301,9 +343,9 @@ func openConsole(url string) {
 	}
 	switch runtime.GOOS {
 	case "windows":
-		for _, b := range []string{"msedge", "chrome"} {
+		for _, b := range browsers() {
 			if p, err := exec.LookPath(b); err == nil {
-				_ = exec.Command(p, "--app="+url).Start()
+				_ = exec.Command(p, "--app="+url, "--window-size=1080,860").Start()
 				return
 			}
 		}
@@ -313,6 +355,19 @@ func openConsole(url string) {
 	default:
 		_ = exec.Command("xdg-open", url).Start()
 	}
+}
+
+// browsers 列出支援獨立視窗模式的瀏覽器；它們通常不在 PATH，故另列安裝位置。
+func browsers() []string {
+	out := []string{"msedge", "chrome"}
+	for _, env := range []string{"ProgramFiles(x86)", "ProgramFiles", "LocalAppData"} {
+		if d := os.Getenv(env); d != "" {
+			out = append(out,
+				filepath.Join(d, `Microsoft\Edge\Application\msedge.exe`),
+				filepath.Join(d, `Google\Chrome\Application\chrome.exe`))
+		}
+	}
+	return out
 }
 
 func absOr(path string, logger *log.Logger) string {
@@ -376,7 +431,8 @@ func runWSTunnel(wsURL string, insecure bool, logger *log.Logger) {
 	err := transport.RunClient(ctx, wsURL, os.Stdin, os.Stdout,
 		transport.ClientOptions{InsecureSkipVerify: insecure})
 	if err != nil {
-		logger.Fatalf("wstunnel: %v", err)
+		// 代碼供上層判讀失敗原因（見 supervisor/diagnose.go）。
+		logger.Fatalf("wstunnel[%s]: %v", transport.CodeOf(err), err)
 	}
 }
 

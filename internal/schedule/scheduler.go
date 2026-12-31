@@ -41,11 +41,18 @@ type Opener interface {
 // Loop 依排程驅動 opener。
 //   - sched 為 nil：不排程，直接開一次（維持到 idle/ctx）。
 //   - sched 非 nil：等到下個 cron 時間 → 開 → （閒置關閉後）回迴圈等下次。
-func Loop(ctx context.Context, sched Schedule, opener Opener, logger *log.Logger) {
+//   - now 為 true：不等第一個排程時間，先開一次（使用者按下「連線」時）。
+func Loop(ctx context.Context, sched Schedule, opener Opener, now bool, logger *log.Logger) {
 	if sched == nil {
 		logger.Printf("未設定排程，直接維持通道")
 		opener.Run(ctx)
 		return
+	}
+	if now {
+		opener.Run(ctx)
+		if ctx.Err() != nil {
+			return
+		}
 	}
 	for {
 		next := sched.Next(time.Now())

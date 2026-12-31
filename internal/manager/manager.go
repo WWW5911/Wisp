@@ -4,34 +4,51 @@ package manager
 import (
 	"context"
 	"log"
+	"net"
+	"path/filepath"
+	"reflect"
+	"strconv"
 	"sync"
+	"time"
 
+	"lrssh/internal/activity"
 	"lrssh/internal/config"
 	"lrssh/internal/schedule"
-	"lrssh/internal/stats"
 	"lrssh/internal/supervisor"
 )
 
 type Manager struct {
 	cfgPath string
 	logger  *log.Logger
+	events  *activity.Log
 
 	mu      sync.Mutex
 	running bool
 	cancel  context.CancelFunc
 	sup     *supervisor.Supervisor
+	sched   schedule.Schedule
 	done    chan struct{}
+	applied *config.Config // 目前通道所用的設定
 }
 
+// New 建立 Manager；事件紀錄放在設定檔旁。
 func New(cfgPath string, logger *log.Logger) *Manager {
-	return &Manager{cfgPath: cfgPath, logger: logger}
+	return &Manager{
+		cfgPath: cfgPath,
+		logger:  logger,
+		events:  activity.Open(filepath.Join(filepath.Dir(cfgPath), "lrssh.activity.json")),
+	}
 }
 
 // CfgPath 回傳使用的設定檔路徑。
 func (m *Manager) CfgPath() string { return m.cfgPath }
 
+// Events 回傳事件紀錄。
+func (m *Manager) Events() *activity.Log { return m.events }
+
 // Start 載入設定並於背景啟動通道守護。已在執行則為 no-op。
-func (m *Manager) Start() error {
+// now 為 true 時不等排程，立即連線（使用者主動要求）。
+func (m *Manager) Start(now bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.running {
@@ -43,20 +60,18 @@ func (m *Manager) Start() error {
 	}
 	var sched schedule.Schedule
 	if cfg.Schedule.OpenCron != "" {
-		s, err := schedule.ParseCron(cfg.Schedule.OpenCron)
-		if err != nil {
+		if sched, err = schedule.ParseCron(cfg.Schedule.OpenCron); err != nil {
 			return err
 		}
-		sched = s
 	}
-	sup := supervisor.New(cfg, m.logger)
+	sup := supervisor.New(cfg, m.logger, m.events)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	m.cancel, m.sup, m.running, m.done = cancel, sup, true, done
+	m.cancel, m.sup, m.sched, m.running, m.done, m.applied = cancel, sup, sched, true, done, cfg
 
 	m.logger.Printf("通道啟動：%s@%s", cfg.Server.User, cfg.Server.Host)
 	go func() {
-		schedule.Loop(ctx, sched, sup, m.logger)
+		schedule.Loop(ctx, sched, sup, now, m.logger)
 		m.mu.Lock()
 		m.running = false
 		m.mu.Unlock()
@@ -80,38 +95,86 @@ func (m *Manager) Stop() {
 	<-done
 }
 
-// Restart 先停再起。
-func (m *Manager) Restart() error {
+// Pause 依使用者要求暫停，並留下紀錄。程式結束或重新連線則直接用 Stop／Restart，不算暫停。
+func (m *Manager) Pause() {
+	was := m.Snapshot().State == supervisor.Connected
 	m.Stop()
-	return m.Start()
+	if was {
+		m.events.Add(activity.Event{Kind: activity.Stopped})
+	}
 }
 
-// Running 回報是否執行中。
+// Restart 先停再起，並立即連線。
+func (m *Manager) Restart() error {
+	m.Stop()
+	return m.Start(true)
+}
+
+// Running 回報是否執行中（含等待排程）。
 func (m *Manager) Running() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.running
 }
 
-// State 回傳目前通道狀態（供 GUI / tray）。
-func (m *Manager) State() supervisor.State {
-	m.mu.Lock()
-	sup := m.sup
-	running := m.running
-	m.mu.Unlock()
-	if sup == nil || !running {
-		return supervisor.Closed
-	}
-	return sup.State()
-}
-
-// LastSample 回傳最近一次連線取樣。
-func (m *Manager) LastSample() stats.Sample {
+// Snapshot 回傳目前（或最後一次）的通道狀態。
+func (m *Manager) Snapshot() supervisor.Snapshot {
 	m.mu.Lock()
 	sup := m.sup
 	m.mu.Unlock()
 	if sup == nil {
-		return stats.Sample{}
+		return supervisor.Snapshot{}
 	}
-	return sup.LastSample()
+	return sup.Snapshot()
+}
+
+// NextOpen 回傳排程的下次開啟時間；沒有排程或未執行則為零值。
+func (m *Manager) NextOpen() time.Time {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.running || m.sched == nil {
+		return time.Time{}
+	}
+	return m.sched.Next(time.Now())
+}
+
+// LocalReady 回報 Mac 連進來後，這台是否有服務接應。
+func LocalReady(c *config.Config) bool {
+	f := c.Forwards[0]
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort(f.LocalHost, strconv.Itoa(f.Local)), 500*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	return true
+}
+
+// Health 為系統匣需要的完整狀況。
+type Health struct {
+	supervisor.Snapshot
+	Configured  bool
+	LocalReady  bool
+	IdleMinutes int // 沒人用多久後關閉；0 代表一直保持
+	NextOpen    time.Time
+}
+
+// Health 讀取設定並實際探測本機服務，故不宜每秒呼叫。
+func (m *Manager) Health() Health {
+	h := Health{Snapshot: m.Snapshot(), NextOpen: m.NextOpen()}
+	if c, err := config.Load(m.cfgPath); err == nil && len(c.Server.UneditedFields()) == 0 {
+		h.Configured, h.LocalReady, h.IdleMinutes = true, LocalReady(c), max(c.Idle.WindowSeconds, 0)/60
+	}
+	return h
+}
+
+// Stale 回報設定檔在通道啟動後是否改過（需重新連線才生效）。
+func (m *Manager) Stale() bool {
+	m.mu.Lock()
+	running, applied := m.running, m.applied
+	m.mu.Unlock()
+	if !running {
+		return false
+	}
+	now, err := config.Load(m.cfgPath)
+	return err == nil && !reflect.DeepEqual(now, applied) // 只是排版不同不算改過
 }

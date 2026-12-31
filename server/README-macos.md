@@ -19,10 +19,8 @@ sudo mv lrssh-darwin-* /usr/local/bin/lrssh
 
 ### A1. 開啟 Remote Login（sshd）
 
-系統設定 →「一般 → 共享 → 遠端登入」開啟；或終端機：
-```bash
-sudo systemsetup -setremotelogin on
-```
+系統設定 →「一般 → 共享 → 遠端登入」開啟，並確認要被連入的帳號在允許名單裡。
+（`systemsetup -setremotelogin` 在新版 macOS 需要先給終端機「完整磁碟取用權限」，所以不建議。）
 
 ### A2. 放入 A 端公鑰（最小權限）
 
@@ -31,11 +29,11 @@ sudo systemsetup -setremotelogin on
 ```bash
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 cat >> ~/.ssh/authorized_keys <<'EOF'
-restrict,port-forwarding ssh-ed25519 AAAA...（A 端 keygen 的輸出）... lrssh
+restrict,port-forwarding,permitopen="localhost:1",command="/usr/bin/false" ssh-ed25519 AAAA...（A 端 keygen 的輸出）... lrssh
 EOF
 chmod 600 ~/.ssh/authorized_keys
 ```
-`restrict,port-forwarding` 使這把金鑰只能做轉發，不能開 shell。
+`restrict,port-forwarding,permitopen="localhost:1",command="/usr/bin/false"` 使這把金鑰只能做轉發：不能開 shell、不能執行指令，也不能連進 Mac 的其他服務。
 
 ### A3. A 端設定（Windows）指向 Mac
 
@@ -51,7 +49,7 @@ chmod 600 ~/.ssh/authorized_keys
     "known_hosts_file": "./keys/known_hosts"
   },
   "forwards": [ { "remote": 7022, "local": 22 } ],
-  "idle": { "window_seconds": 300, "min_kb": 8 }
+  "idle": { "window_seconds": 0 }
 }
 ```
 A 端依序：
