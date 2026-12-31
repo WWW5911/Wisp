@@ -506,10 +506,10 @@ main{view-transition-name:main}
     <div class="stack"><h2 tabindex="-1">讓 Mac 認得這台電腦</h2><p class="why">Wisp 幫這台電腦做了一把專用鑰匙。把它登記到 Mac 之後，不用存密碼就能接線路。這把鑰匙只能接線路，不能在 Mac 上執行任何東西。</p></div>
     <fieldset class="pick"><legend>你要怎麼設定 Mac？</legend><div class="two">
       <label class="opt"><input type="radio" name="via" value="hand" checked><b>我在 Mac 前面</b><span>用滑鼠打開設定，再貼一段文字。</span></label>
-      <label class="opt"><input type="radio" name="via" value="ssh"><b>我用 SSH 登入 Mac</b><span>全部在這台電腦上打指令。Mac 的「遠端登入」要已經打開。</span></label>
+      <label class="opt"><input type="radio" name="via" value="ssh"><b>我用 SSH 登入 Mac</b><span>能用 <code>ssh</code> 登入 Mac 就可以，不用另外設定。全部在這台電腦上打指令。</span></label>
     </div></fieldset>
     <ol class="todo by-hand">
-      <li><p>在 Mac 打開「系統設定 → 一般 → 共享」，開啟<b>「遠端登入」</b>，並確認 <b class="v-user"></b> 在允許的使用者裡。</p></li>
+      <li><p>在 Mac 打開「系統設定 → 一般 → 共享」，開啟<b>「遠端登入」</b>（macOS 的 SSH 就叫這個名字；能 <code>ssh</code> 登入就代表已經開了），並確認 <b class="v-user"></b> 在允許的使用者裡。</p></li>
       <li><p>把這段文字傳到 Mac，用通訊軟體或備忘錄都可以。裡面沒有密碼，被看到也沒關係。</p><div class="code"><pre id="c-mac"></pre><button class="btn sm" data-copy="c-mac" aria-label="複製授權指令">複製</button></div><p class="small mut">它做兩件事：登記這台電腦的鑰匙，然後顯示 Mac 的指紋。只會修改 SSH 的授權檔，並先留一份 .bak。</p></li>
       <li><p>在 Mac 打開「終端機」，貼上並按 Enter。</p></li>
       <li><p>最後會出現一行 <code>256 SHA256:</code> 開頭的字。用同樣的方式傳回這台電腦，第 5 步要用。</p></li>
@@ -532,7 +532,7 @@ main{view-transition-name:main}
       <dt>顯示「遠端登入還沒開」</dt><dd>回到第 1 點。開啟後再貼一次同一段就好，重複貼不會有問題。</dd>
       <dt>顯示「這不是某某的帳號」</dt><dd>要用第 1 步填的那個帳號登入 Mac。填錯的話，回第 1 步改。</dd>
       <dt>Mac 會睡著嗎？</dt><dd>會。在「系統設定」的「能源」或「電池」關閉自動睡眠，否則睡著時線路會斷。用 SSH 的話，登入後執行 <code>sudo pmset -c sleep 0</code>，插著電源時就不會睡。</dd>
-      <dt>SSH 登入不了 Mac</dt><dd>「遠端登入」還沒打開，或你用的位址連不到。第一次打開「遠端登入」要有人在 Mac 前面操作。</dd>
+      <dt>SSH 登入不了 Mac</dt><dd>位址或埠填錯，或 Mac 的 SSH 還沒打開。macOS 把它叫「遠端登入」，在「系統設定 → 一般 → 共享」，第一次要有人在 Mac 前面打開。</dd>
     </dl></details>
     <div class="foot"><button class="btn sec" data-go="2">上一步</button><button class="btn" data-go="4">在 Mac 做好了，下一步</button></div>
   </article>
@@ -672,7 +672,7 @@ main{view-transition-name:main}
     <div><dt>接通時間</dt><dd style="font:400 15px/1.6 var(--ui)">一直接通，或只在每天固定的時間。<br><span class="mut">備份開始時，線路必須已經接通。</span></dd></div>
     <div><dt>加密網頁</dt><dd style="font:400 15px/1.6 var(--ui)">改走 443 埠，外層和一般 https 網頁相同。<br><span class="mut">有些網路只放行網頁流量。需要網域憑證。</span></dd></div>
   </dl><div class="acts"><button class="btn sec sm" data-view="settings">去設定</button></div></div>
-  <div class="card"><h2>人不在 Mac 旁邊，只有 SSH</h2><p>只要 Mac 的「遠端登入」已經打開，Mac 那邊就能全部用指令設定：登入、貼上一段文字、抄回指紋。走加密網頁的話，再多傳檔和安裝。路由器的規則仍要在路由器上設。</p><div class="acts"><button class="btn sec sm" data-do="viassh">看 SSH 設定步驟</button></div></div>
+  <div class="card"><h2>人不在 Mac 旁邊，只有 SSH</h2><p>能用 <code>ssh</code> 登入 Mac 就可以，不用另外設定。Mac 那邊全部用指令做：登入、貼上一段文字、抄回指紋。走加密網頁的話，再多傳檔和安裝。路由器的規則仍要在路由器上設。</p><div class="acts"><button class="btn sec sm" data-do="viassh">看 SSH 設定步驟</button></div></div>
   <div class="card faq"><h2>可能會出問題的地方</h2>
     <h3>連不上</h3>
     <details class="ask1"><summary>突然連不到 Mac</summary><div><p>最常見的是 Mac 睡著了，或 Mac 那邊的外部 IP 換了。在 Mac 上搜尋「我的 IP」，和現在填的比對。同一台 Mac 的話，改完只要重新核對指紋，鑰匙不用重新登記。</p><div class="acts"><button class="btn sec sm" data-wiz="1">更改網址</button></div></div></details>
@@ -748,10 +748,10 @@ const WAY='檢查 Mac 的設定';
 const FIX={
   dns:()=>['找不到這個網址','網路上查不到你填的 Mac 網址。',['確認網址沒有打錯','確認這台電腦現在能上網'],['更改網址',1]],
   timeout:()=>['Mac 沒有回應','連線送出去了，但沒有收到任何回音。',['Mac 開著，而且沒有睡著','Mac 那邊的外部 IP 沒有換（在 Mac 上搜尋「我的 IP」比對）','路由器有把 '+port()+' 埠轉到 Mac，而且 Mac 的內部 IP 沒有變','沒有和 Mac 在同一個網路。在同一個家裡常會連不到，離開就恢復'],[WAY,4],['更改網址',1]],
-  refused:()=>['Mac 那邊沒有開放連線','找得到地址，但 '+port()+' 埠沒有程式在等。',[direct()?'Mac 的「遠端登入」有打開':'Mac 上的安裝指令有執行成功','路由器轉到的是正確的那台電腦'],[WAY,3]],
+  refused:()=>['Mac 那邊沒有開放連線','找得到地址，但 '+port()+' 埠沒有程式在等。',[direct()?'Mac 的「遠端登入」（SSH）有打開':'Mac 上的安裝指令有執行成功','路由器轉到的是正確的那台電腦'],[WAY,3]],
   tls:()=>['Mac 的網域憑證有問題','憑證可能過期了，或和網址不符。',['更新憑證檔，在 Mac 再執行一次安裝指令','填的是網域，不是 IP'],[WAY,3]],
   path:()=>['回應的是別的網站','這個網址有東西，但不是 Wisp。',['Mac 上的安裝指令有執行成功','443 埠沒有被其他網站程式用掉'],[WAY,3]],
-  no_sshd:()=>['連得到，但 Mac 沒有接受登入','有回應，但不是「遠端登入」服務。',['Mac 的「系統設定 → 一般 → 共享 → 遠端登入」有打開','路由器的內部埠填對了'],[WAY,3]],
+  no_sshd:()=>['連得到，但 Mac 沒有接受登入','有回應，但不是「遠端登入」（SSH）服務。',['Mac 的「系統設定 → 一般 → 共享 → 遠端登入」有打開','路由器的內部埠填對了'],[WAY,3]],
   auth:()=>['Mac 還不認得這台電腦','Mac 有回應，但沒有登記這台電腦的鑰匙。',['在 Mac 用「'+(st?.config?.user||'')+'」登入，打開終端機，再貼一次授權指令','這個帳號要在「遠端登入」的允許名單裡'],['複製授權指令','copymac']],
   port_busy:()=>['Mac 上的入口埠被占用了','可能是上一條線路在 Mac 上還沒完全關閉，會自動再試。',['急著用的話，把 Mac 的「遠端登入」關掉再打開','或換一個 Mac 上的入口埠，備份軟體裡的埠也要跟著改'],['更改入口埠','port']],
   host_changed:()=>['Mac 的指紋變了，已停止連線','現在回應的，不是你上次確認的那台 Mac。',['剛重灌或換了 Mac，重新確認就好','都沒有的話先不要連，可能有人在假冒'],['重新確認指紋','repin']],

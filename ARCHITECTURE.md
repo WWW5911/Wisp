@@ -25,26 +25,30 @@
 - **加密**：外層 TLS（Caddy 憑證） + 內層 SSH 端到端，雙重。
 - **多埠**：一條 ssh 連線上掛多個 `-R`，共用同一條 WSS 傳輸。
 
-## 2. 模組（Go，建議 layout）
+## 2. 模組
 
 ```
-long-reverse-ssh/
-├─ cmd/lrssh/            # 進入點：tray + daemon 同 binary，以旗標分流
+├─ cmd/lrssh/            # 進入點：畫面、daemon、命令列、B 端 wsserver 同一支 binary，以旗標分流
 ├─ internal/
-│  ├─ supervisor/        # 生命週期狀態機、子行程管理、重連
-│  ├─ sshrunner/         # 組裝 ssh 參數、ProxyCommand、啟停 ssh.exe
-│  ├─ transport/         # WSS client（ProxyCommand 用，stdin/stdout <-> ws）
-│  ├─ stats/             # TCP 位元組統計（Windows: GetTcpTable2/EStats）
-│  ├─ schedule/          # Task Scheduler 註冊/查詢（開機自啟 + 排程）
-│  ├─ config/            # 設定讀寫（YAML/JSON）、金鑰路徑
-│  ├─ gui/               # systray + 設定視窗
-│  └─ platform/          # OS 介面（windows.go / 預留 linux.go darwin.go）
-├─ server/               # B 端部署：Caddyfile 範本、sshd_config 片段、安裝腳本
-├─ REQUIREMENTS.md
-└─ ARCHITECTURE.md
+│  ├─ supervisor/        # 生命週期狀態機、重連、失敗原因判讀
+│  ├─ manager/           # 供畫面操作的 Start/Stop/Restart 與健康狀態
+│  ├─ sshrunner/         # 組裝 ssh 參數、ProxyCommand、host key、啟停 ssh
+│  ├─ transport/         # WSS client 與 B 端橋接
+│  ├─ stats/             # 從 TCP 連線表判斷 Mac 有沒有連進來
+│  ├─ activity/          # 最近動態與 14 天紀錄
+│  ├─ schedule/          # cron 排程與登入自啟
+│  ├─ config/            # 設定讀取、預設值、驗證
+│  ├─ keystore/          # 私鑰 DPAPI 加密、authorized_keys 行
+│  ├─ webui/             # 本機畫面（index.html）與 API
+│  ├─ gui/               # 系統匣
+│  ├─ proc/              # 子行程：不閃視窗、隨主程式結束
+│  ├─ singleton/         # 同一份設定只允許一個實例
+│  └─ logbuf/            # 日誌緩衝
+├─ server/               # B 端部署文件、Caddyfile、setup-macos.sh
+└─ scripts/              # 發布建置
 ```
 
-跨平台（N6）：`platform/`、`stats/`、`schedule/`、`gui/` 以介面抽象，Windows 先實作，其他平台留 stub。
+跨平台：Windows 專屬的部分放在 `*_windows.go`，其他平台為 `*_other.go`。
 
 ## 3. ssh 叫用規格（sshrunner）
 
