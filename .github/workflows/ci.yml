@@ -70,6 +70,18 @@ jobs:
             macOS) sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist || true ;;
             Windows) powershell -Command "if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) { Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 }; Start-Service sshd" ;;
           esac
+      - name: 安裝前誰在用 443
+        if: runner.os == 'Linux'
+        run: sudo ss -Htanp 'sport = :443'
+      - name: 443 被占用時要說出是誰
+        if: runner.os == 'Linux'
+        working-directory: stage
+        run: |
+          sudo python3 -m http.server 443 >/dev/null 2>&1 &
+          sleep 2
+          if sudo bash setup-linux.sh 2>&1 | tee out.txt; then exit 1; fi
+          sudo pkill -f 'http.server 443'
+          grep 'in use by: python3' out.txt
       - name: 安裝（跑兩次，重裝也要成功）
         working-directory: stage
         run: |

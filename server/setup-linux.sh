@@ -53,9 +53,36 @@ UNITEOF
 systemctl daemon-reload
 systemctl enable wisp-wsserver
 systemctl restart wisp-wsserver
-sleep 1
-if ! systemctl is-active --quiet wisp-wsserver; then
-  say "!! 服務沒有啟動，原因如下：" "!! The service did not start:" >&2
+
+# 列出正在聽 443、但不是 lrssh 的程式。systemd 每 2 秒會重試，所以先等一下再判定失敗。
+others() {
+  ss -Hltnp 'sport = :443' 2>/dev/null | grep -v '"lrssh"' |
+    sed -E 's/.*users:\(\("([^"]+)",pid=([0-9]+).*/\1 (pid \2)/' | sort -u | paste -sd ';' - || true
+}
+listening() {
+  if command -v ss >/dev/null; then
+    ss -Hltnp 'sport = :443' | grep '"lrssh"' >/dev/null
+  else
+    systemctl is-active --quiet wisp-wsserver
+  fi
+}
+up='' busy=''
+for _ in $(seq 20); do
+  sleep 0.5
+  if listening; then up=1; break; fi
+  now="$(others)"
+  if [ -n "$now" ] && [ "$now" != "$busy" ]; then
+    busy="$now"
+    say ">> 443 埠正被別的程式使用：${busy}，等它釋放…" ">> Port 443 is in use by: ${busy}. Waiting for it to be freed..."
+  fi
+done
+if [ -z "$up" ]; then
+  say "!! 服務沒有啟動。" "!! The service did not start." >&2
+  now="$(others)"
+  if [ -n "$now" ]; then
+    say "!! 443 埠被這個程式占用：${now}。請先停掉它，再執行一次。" \
+        "!! Port 443 is in use by: ${now}. Stop it, then run this again." >&2
+  fi
   journalctl -u wisp-wsserver -n 20 --no-pager >&2
   exit 1
 fi
