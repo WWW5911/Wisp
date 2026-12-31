@@ -1,5 +1,7 @@
 # Wisp
 
+繁體中文 | [English](README.en.md)
+
 > 讓你的 Mac 隨時連回在外面的 Windows 電腦拿檔案，不必動 Windows 那邊的路由器。
 
 Windows 電腦在公司、宿舍或別人的路由器後面時，家裡的 Mac 沒辦法主動找到它。Wisp 常駐在 Windows，主動用 SSH 接一條線路到 Mac，Mac 上的備份軟體就能沿著線路連回來。斷線會自動重接。
@@ -12,7 +14,7 @@ Windows 電腦在公司、宿舍或別人的路由器後面時，家裡的 Mac �
 
 ## 狀態
 
-**Beta。** 直連和加密網頁（WSS）兩種模式，都用真的 `ssh.exe` 對模擬的 Mac 走過完整流程；**還沒在實體 Mac 上完整驗證**。目前沒有發布版，`master` 可能有不相容的變更，請固定在你試過的 commit。
+**Beta。** 直連和加密網頁（WSS）兩種模式，都用真的 `ssh.exe` 對模擬的 Mac 走過完整流程；**還沒在實體 Mac 上完整驗證**。每一版都可能有不相容的變更，請固定用你試過的版本。
 
 ## 需要準備
 
@@ -21,13 +23,17 @@ Windows 電腦在公司、宿舍或別人的路由器後面時，家裡的 Mac �
 | Windows | Windows 10 或 11（只在 11 測過），以及一次系統管理員權限，用來打開內建的 OpenSSH 伺服器 |
 | Mac | 能用 `ssh` 登入（macOS 把這個功能叫「遠端登入」）、從外面連得到的 IP 或網域，還有支援 SFTP 的備份軟體，例如 FreeFileSync |
 | Mac 那邊的路由器 | Mac 自己有固定 IP 就不用動。接在路由器後面、沒有自己的固定 IP 時，才要加一條規則，把外部的埠轉到 Mac |
-| 建置 | [Go](https://go.dev/dl/) 1.27 以上 |
 
 對方是 Linux 也可以，但設定畫面是為 Mac 寫的，請改看[伺服器部署](server/README.md)。
 
 ## 安裝
 
-目前要自己建置，在 Windows 的 PowerShell 執行：
+1. 到 [Releases](https://github.com/WWW5911/Wisp/releases/latest) 下載 zip：一般電腦選 `windows_amd64`，ARM 電腦選 `windows_arm64`。
+2. 解壓到一個不會再搬動的資料夾。設定檔 `lrssh.json` 和鑰匙會放在程式旁邊。
+
+程式沒有簽章，第一次打開時 Windows 可能會跳出警告。可以用同一頁的 `SHA256SUMS` 核對下載的檔案。
+
+想自己建置，先裝 [Go](https://go.dev/dl/) 1.27 以上，再到 PowerShell 執行：
 
 ```powershell
 git clone https://github.com/WWW5911/Wisp.git
@@ -37,7 +43,7 @@ go build -ldflags "-s -w -H windowsgui" -o bin\Wisp.exe ./cmd/lrssh
 
 ## 開始使用
 
-1. 雙擊 `bin\Wisp.exe`，會打開設定畫面。設定檔 `lrssh.json` 和鑰匙會放在它旁邊。
+1. 雙擊 `Wisp.exe`，會打開設定畫面。
 2. 照畫面走六步，大約 20 分鐘。每一步都會說明在哪一台做、為什麼要做。Mac 不在身邊的話，第 3 步選「我用 SSH 登入 Mac」。
 3. 接通後，在 Mac 的終端機確認。把 `amy` 換成你的 Windows 帳號，密碼是 Windows 的密碼：
 
