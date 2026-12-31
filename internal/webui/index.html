@@ -226,6 +226,7 @@ details[open]>summary{margin-bottom:8px}
 .where.net{background:light-dark(#E2E8F4,#232C3D)}
 .where svg{width:18px;height:18px}
 .why{color:var(--mut);max-width:44em}
+.ic{width:18px;height:18px;vertical-align:-4px}
 .pick{border:0;padding:0;margin:0;min-width:0}.pick legend{font-weight:700;font-size:15px;padding:0;margin-bottom:8px}
 .bad{color:var(--err)}
 .todo{margin:0;padding:0;list-style:none;counter-reset:t;display:grid;gap:18px}
@@ -438,7 +439,7 @@ main{view-transition-name:main}
     <div class="stack"><h2>先準備好</h2>
       <ul class="needs">
         <li><b>兩台電腦的登入密碼</b><br><span class="mut">Windows 這邊要的是密碼，不是 PIN 碼。</span></li>
-        <li><b>路由器的管理權限</b><br><span class="mut">要在 Mac 那邊的路由器加一條規則。</span></li>
+        <li><b>路由器的管理權限</b><br><span class="mut">只有 Mac 沒有自己的固定 IP 時才需要。</span></li>
         <li><b>這台電腦的系統管理員權限</b><br><span class="mut">只用一次，打開 Windows 內建的檔案存取服務。</span></li>
         <li><b>Mac 上的備份軟體</b><br><span class="mut">要支援 SFTP，例如免費的 FreeFileSync。</span></li>
       </ul></div>
@@ -446,7 +447,7 @@ main{view-transition-name:main}
       <ul class="needs">
         <li><b>登入名稱</b><br><span class="mut">打開「終端機」，輸入 <code>whoami</code>。</span></li>
         <li><b>外部 IP，或你的網域</b><br><span class="mut">用瀏覽器搜尋「我的 IP」。</span></li>
-        <li><b>內部 IP</b><br><span class="mut">在「系統設定 → 網路 → 詳細資訊」。</span></li>
+        <li><b>內部 IP</b><br><span class="mut">Mac 沒有自己的固定 IP 時才需要。在「系統設定 → 網路 → 詳細資訊」。</span></li>
       </ul>
       <p class="mut">總共六步，大約 20 分鐘。可以隨時關掉，下次會從停下的地方繼續。</p></div>
   </div>
@@ -538,8 +539,12 @@ main{view-transition-name:main}
   </article>
 
   <article class="step" data-step="4">
-    <span class="where net"><svg aria-hidden="true"><use href="#i-net"/></svg>在 Mac 那邊的路由器做</span>
-    <div class="stack"><h2 tabindex="-1">讓外面連得到 Mac</h2><p class="why">路由器預設會擋下所有從外面來的連線。加一條規則，它才知道要把這一種轉給 Mac。</p></div>
+    <span class="where"><svg aria-hidden="true"><use href="#i-pc"/></svg>在這台電腦做</span>
+    <div class="stack"><h2 tabindex="-1">檢查外面連不連得到 Mac</h2><p class="why">線路要從這裡接到 Mac。Mac 自己有固定 IP 的話，通常直接就通，不用設定路由器。</p></div>
+    <div class="acts"><button class="btn" id="b-mac">檢查連不連得到</button></div>
+    <div id="mac-res"></div>
+    <details id="d-router"><summary>Mac 沒有自己的固定 IP，接在路由器後面？要加一條規則</summary><div class="stack" style="gap:18px">
+    <p class="small"><svg class="ic" aria-hidden="true"><use href="#i-net"/></svg> 這部分在 Mac 那邊的路由器做。路由器預設會擋下所有從外面來的連線，加了規則，它才知道要把這一種轉給 Mac。</p>
     <div class="gate" id="gate" data-r="demo">
       <svg viewBox="0 0 640 164" aria-hidden="true">
         <path class="lane" d="M92 92H552"/>
@@ -555,10 +560,10 @@ main{view-transition-name:main}
     <ol class="todo">
       <li><p>打開路由器的設定頁，網址通常印在機身貼紙上。找到「連接埠轉送」，也可能叫 Port Forwarding 或虛擬伺服器。</p></li>
       <li><p>新增一條規則：</p><dl class="kv"><div><dt>外部埠</dt><dd class="v-port"></dd></div><div><dt>內部埠</dt><dd class="v-inport"></dd></div><div><dt>內部 IP</dt><dd style="font-family:var(--ui)">Mac 的內部 IP。順便在路由器把它固定給 Mac，免得以後變動</dd></div><div><dt>協定</dt><dd>TCP</dd></div></dl></li>
-      <li><p>回到這台電腦檢查：</p><div class="acts"><button class="btn" id="b-mac">檢查連不連得到</button></div></li>
+      <li><p>存檔後，回到上面再檢查一次。</p></li>
     </ol>
-    <div id="mac-res"></div>
-    <p class="small mut only-direct">這會讓網路上的人也能嘗試登入 Mac，所以 Mac 的密碼請夠長。想減少陌生人來試，可以在第 1 步把外部入口埠改成別的數字。</p>
+    </div></details>
+    <p class="small mut only-direct">從外面連得到，代表網路上的人也能嘗試登入 Mac，所以 Mac 的密碼請夠長。想減少陌生人來試，可以在第 1 步把外部入口埠改成別的數字。</p>
     <div class="foot"><button class="btn sec" data-go="3">上一步</button><span class="next"><span class="small mut" id="r4">檢查通過後才能繼續</span><button class="btn" data-go="5" id="n4" aria-describedby="r4">下一步</button></span></div>
   </article>
 
@@ -672,7 +677,7 @@ main{view-transition-name:main}
     <div><dt>接通時間</dt><dd style="font:400 15px/1.6 var(--ui)">一直接通，或只在每天固定的時間。<br><span class="mut">備份開始時，線路必須已經接通。</span></dd></div>
     <div><dt>加密網頁</dt><dd style="font:400 15px/1.6 var(--ui)">改走 443 埠，外層和一般 https 網頁相同。<br><span class="mut">有些網路只放行網頁流量。需要網域憑證。</span></dd></div>
   </dl><div class="acts"><button class="btn sec sm" data-view="settings">去設定</button></div></div>
-  <div class="card"><h2>人不在 Mac 旁邊，只有 SSH</h2><p>能用 <code>ssh</code> 登入 Mac 就可以，不用另外設定。Mac 那邊全部用指令做：登入、貼上一段文字、抄回指紋。走加密網頁的話，再多傳檔和安裝。路由器的規則仍要在路由器上設。</p><div class="acts"><button class="btn sec sm" data-do="viassh">看 SSH 設定步驟</button></div></div>
+  <div class="card"><h2>人不在 Mac 旁邊，只有 SSH</h2><p>能用 <code>ssh</code> 登入 Mac 就可以，不用另外設定。Mac 那邊全部用指令做：登入、貼上一段文字、抄回指紋。走加密網頁的話，再多傳檔和安裝。Mac 沒有自己的固定 IP 時，才要另外設定路由器。</p><div class="acts"><button class="btn sec sm" data-do="viassh">看 SSH 設定步驟</button></div></div>
   <div class="card faq"><h2>可能會出問題的地方</h2>
     <h3>連不上</h3>
     <details class="ask1"><summary>突然連不到 Mac</summary><div><p>最常見的是 Mac 睡著了，或 Mac 那邊的外部 IP 換了。在 Mac 上搜尋「我的 IP」，和現在填的比對。同一台 Mac 的話，改完只要重新核對指紋，鑰匙不用重新登記。</p><div class="acts"><button class="btn sec sm" data-wiz="1">更改網址</button></div></div></details>
@@ -688,7 +693,7 @@ main{view-transition-name:main}
     <h3>安全和移除</h3>
     <details class="ask1"><summary>Mac 連進來之後，能做什麼？</summary><div><p>它用你的 Windows 帳號登入，所以能讀取、修改和刪除這個帳號的檔案。請只在你信任的 Mac 上使用，並保管好 Windows 密碼。</p></div></details>
     <details class="ask1"><summary>關掉或縮小視窗會怎樣？</summary><div><p>不影響線路。Wisp 在工作列右下角繼續執行；看不到圖示時按一下 ^。點圖示就能再打開這裡，圖示有紅點代表需要處理。</p></div></details>
-    <details class="ask1"><summary>不想用了，怎麼移除？</summary><div><p>依序做這幾件：<br>1. 在設定關閉自動接通，再從右下角的圖示結束 Wisp。<br>2. 在 Mac 用文字編輯器打開 <code>~/.ssh/authorized_keys</code>，刪掉 <code>restrict,port-forwarding</code> 開頭的那一行。<br>3. 移除路由器的規則。沒有別的用途的話，也關掉 Mac 的「遠端登入」。<br>4. 裝過加密網頁連線的話，在 Mac 執行 <code>sudo launchctl unload -w /Library/LaunchDaemons/com.lrssh.wsserver.plist</code>。<br>5. 不再需要的話，到 Windows 的「設定 → 系統 → 選用功能」移除 OpenSSH 伺服器。</p></div></details>
+    <details class="ask1"><summary>不想用了，怎麼移除？</summary><div><p>依序做這幾件：<br>1. 在設定關閉自動接通，再從右下角的圖示結束 Wisp。<br>2. 在 Mac 用文字編輯器打開 <code>~/.ssh/authorized_keys</code>，刪掉 <code>restrict,port-forwarding</code> 開頭的那一行。<br>3. 設過路由器規則的話，把它移除。沒有別的用途的話，也關掉 Mac 的「遠端登入」。<br>4. 裝過加密網頁連線的話，在 Mac 執行 <code>sudo launchctl unload -w /Library/LaunchDaemons/com.lrssh.wsserver.plist</code>。<br>5. 不再需要的話，到 Windows 的「設定 → 系統 → 選用功能」移除 OpenSSH 伺服器。</p></div></details>
   </div>
   <div class="card"><h2>想找人幫忙</h2><p>把診斷報告貼給對方。裡面有 Mac 的網址、登入名稱和最近的執行紀錄，沒有密碼或鑰匙。</p><div class="acts"><button class="btn sec" id="b-report">複製診斷報告</button></div></div>
 </section>
@@ -747,11 +752,11 @@ const port=()=>direct()?(st?.config?.port||22):(+(st?.config?.wssUrl.match(/:(\d
 const WAY='檢查 Mac 的設定';
 const FIX={
   dns:()=>['找不到這個網址','網路上查不到你填的 Mac 網址。',['確認網址沒有打錯','確認這台電腦現在能上網'],['更改網址',1]],
-  timeout:()=>['Mac 沒有回應','連線送出去了，但沒有收到任何回音。',['Mac 開著，而且沒有睡著','Mac 那邊的外部 IP 沒有換（在 Mac 上搜尋「我的 IP」比對）','路由器有把 '+port()+' 埠轉到 Mac，而且 Mac 的內部 IP 沒有變','沒有和 Mac 在同一個網路。在同一個家裡常會連不到，離開就恢復'],[WAY,4],['更改網址',1]],
-  refused:()=>['Mac 那邊沒有開放連線','找得到地址，但 '+port()+' 埠沒有程式在等。',[direct()?'Mac 的「遠端登入」（SSH）有打開':'Mac 上的安裝指令有執行成功','路由器轉到的是正確的那台電腦'],[WAY,3]],
+  timeout:()=>['Mac 沒有回應','連線送出去了，但沒有收到任何回音。',['Mac 開著，而且沒有睡著','Mac 那邊的外部 IP 沒有換（在 Mac 上搜尋「我的 IP」比對）','Mac 的防火牆沒有擋下連線','Mac 接在路由器後面的話：路由器有把 '+port()+' 埠轉到 Mac，而且 Mac 的內部 IP 沒有變','沒有和 Mac 在同一個網路。在同一個家裡常會連不到，離開就恢復'],[WAY,4],['更改網址',1]],
+  refused:()=>['Mac 那邊沒有開放連線','找得到地址，但 '+port()+' 埠沒有程式在等。',[direct()?'Mac 的「遠端登入」（SSH）有打開':'Mac 上的安裝指令有執行成功','Mac 接在路由器後面的話：轉到的是正確的那台電腦'],[WAY,3]],
   tls:()=>['Mac 的網域憑證有問題','憑證可能過期了，或和網址不符。',['更新憑證檔，在 Mac 再執行一次安裝指令','填的是網域，不是 IP'],[WAY,3]],
   path:()=>['回應的是別的網站','這個網址有東西，但不是 Wisp。',['Mac 上的安裝指令有執行成功','443 埠沒有被其他網站程式用掉'],[WAY,3]],
-  no_sshd:()=>['連得到，但 Mac 沒有接受登入','有回應，但不是「遠端登入」（SSH）服務。',['Mac 的「系統設定 → 一般 → 共享 → 遠端登入」有打開','路由器的內部埠填對了'],[WAY,3]],
+  no_sshd:()=>['連得到，但 Mac 沒有接受登入','有回應，但不是「遠端登入」（SSH）服務。',['Mac 的「系統設定 → 一般 → 共享 → 遠端登入」有打開','Mac 接在路由器後面的話：內部埠填對了'],[WAY,3]],
   auth:()=>['Mac 還不認得這台電腦','Mac 有回應，但沒有登記這台電腦的鑰匙。',['在 Mac 用「'+(st?.config?.user||'')+'」登入，打開終端機，再貼一次授權指令','這個帳號要在「遠端登入」的允許名單裡'],['複製授權指令','copymac']],
   port_busy:()=>['Mac 上的入口埠被占用了','可能是上一條線路在 Mac 上還沒完全關閉，會自動再試。',['急著用的話，把 Mac 的「遠端登入」關掉再打開','或換一個 Mac 上的入口埠，備份軟體裡的埠也要跟著改'],['更改入口埠','port']],
   host_changed:()=>['Mac 的指紋變了，已停止連線','現在回應的，不是你上次確認的那台 Mac。',['剛重灌或換了 Mac，重新確認就好','都沒有的話先不要連，可能有人在假冒'],['重新確認指紋','repin']],
@@ -868,7 +873,7 @@ const filled=()=>document.cookie.includes('wisp_filled=1');
 $('#b-filled').onclick=()=>{ document.cookie='wisp_filled=1;max-age=31536000;samesite=strict'; $('#d-fields').open=false; show($('#d-filled'),false); $('#d-fields summary').focus(); };
 
 /* ---------- 精靈 ---------- */
-const STEPS=[['Mac 在哪裡','在這台電腦做'],['準備這台電腦','在這台電腦做'],['準備 Mac','到 Mac 前面做'],['讓外面連得到','在路由器做'],['確認並接通','在這台電腦做'],['試拿檔案','到 Mac 前面做']];
+const STEPS=[['Mac 在哪裡','在這台電腦做'],['準備這台電腦','在這台電腦做'],['準備 Mac','到 Mac 前面做'],['檢查連得到','在這台電腦做'],['確認並接通','在這台電腦做'],['試拿檔案','到 Mac 前面做']];
 $('#rail').innerHTML=STEPS.map(([t],i)=>'<li><button data-go="'+(i+1)+'"><span class="n" aria-hidden="true"></span><span><span class="sr">第 '+(i+1)+' 步，</span>'+t+'</span><small></small></button></li>').join('');
 let step=1, seen=1, visited=false, told={};
 const pinned=()=>!!st.checks?.pinned&&st.code!=='host_changed';
@@ -906,7 +911,7 @@ function gate(k,ok){ $('#n'+k).disabled=!ok; show($('#r'+k),!ok); }
 /* 圖跟著檢查結果走：還沒檢查只是示意，失敗就停在門前 */
 function paintGate(m,known){
   const g=$('#gate'), r=m?(m.ok?'ok':m.code==='dns'?'lost':m.code==='timeout'||m.code==='other'?'fail':'past'):known?'ok':'demo'; if(g.dataset.r!==r) g.dataset.r=r;
-  text($('#gate-t'),m?'剛才檢查的結果：'+{ok:'可以到達那一頭。',lost:'查不到這個網址，還沒送出去。',fail:'送出去了，沒有回音。多半停在路由器。',past:'那一頭有回應，但不是能用的 Mac 登入服務。'}[r]:known?'之前接通過，這條路是通的。':'示意：沒有規則時會被擋下，加了規則才會轉給 Mac。');
+  text($('#gate-t'),m?'剛才檢查的結果：'+{ok:'可以到達那一頭。',lost:'查不到這個網址，還沒送出去。',fail:'送出去了，沒有回音。Mac 接在路由器後面的話，多半停在那裡。',past:'那一頭有回應，但不是能用的 Mac 登入服務。'}[r]:known?'之前接通過，這條路是通的。':'示意：沒有規則時會被擋下，加了規則才會轉給 Mac。');
 }
 function motion(f){ if(document.startViewTransition&&!calm.matches) { const t=document.startViewTransition(f); for(const x of [t.ready,t.finished]) x.catch(()=>{}); } else f(); }
 function go(n){
@@ -969,7 +974,8 @@ $('#form-target').onsubmit=async e=>{
 $('#b-mac').onclick=e=>{ const b=e.currentTarget; busy(b,async()=>{
   b.textContent='正在檢查，最多 12 秒'; say(b.textContent);
   try{ await api('/api/check-mac','POST'); await tick(); }finally{ b.textContent='檢查連不連得到'; }
-  const m=st.checks.mac; say(m?.ok?'連得到 Mac':'連不到 Mac。'+(m?fix(m.code)[0]:''));
+  const m=st.checks.mac; if(m?.code==='timeout') $('#d-router').open=true; // 沒有回音最像被路由器擋下
+  say(m?.ok?'連得到 Mac':'連不到 Mac。'+(m?fix(m.code)[0]:''));
 }); };
 
 /* ---------- 指紋：先核對，後信任 ---------- */

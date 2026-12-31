@@ -20,7 +20,7 @@ Windows 電腦在公司、宿舍或別人的路由器後面時，家裡的 Mac �
 | --- | --- |
 | Windows | Windows 10 或 11（只在 11 測過），以及一次系統管理員權限，用來打開內建的 OpenSSH 伺服器 |
 | Mac | 能用 `ssh` 登入（macOS 把這個功能叫「遠端登入」）、從外面連得到的 IP 或網域，還有支援 SFTP 的備份軟體，例如 FreeFileSync |
-| Mac 那邊的路由器 | 能加一條轉送規則，把外部的埠轉到 Mac |
+| Mac 那邊的路由器 | Mac 自己有固定 IP 就不用動。接在路由器後面、沒有自己的固定 IP 時，才要加一條規則，把外部的埠轉到 Mac |
 | 建置 | [Go](https://go.dev/dl/) 1.27 以上 |
 
 對方是 Linux 也可以，但設定畫面是為 Mac 寫的，請改看[伺服器部署](server/README.md)。
