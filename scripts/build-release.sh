@@ -44,7 +44,7 @@ for t in "${targets[@]}"; do
   else
     build "$goos" "$goarch" "$stage/lrssh"
   fi
-  cp README.md README.en.md "$stage/"
+  cp README.md README.zh-TW.md "$stage/"
   case "$goos" in # 對方那台要用的安裝腳本
     darwin)  cp server/setup-macos.sh "$stage/" ;;
     linux)   cp server/setup-linux.sh "$stage/" ;;

@@ -1,40 +1,40 @@
 # Wisp
 
-繁體中文 | [English](README.en.md)
+[繁體中文](README.zh-TW.md) | English
 
-> 讓家裡的電腦隨時連回在外面的 Windows 電腦拿檔案，不必動外面那邊的路由器。
+> Let your computer at home reach a Windows PC that is away and pull files from it, without touching the router on the away side.
 
-Windows 電腦在公司、宿舍或別人的路由器後面時，家裡的電腦沒辦法主動找到它。Wisp 常駐在這台 Windows，主動用 SSH 接一條線路回家，家裡那台的備份軟體就能沿著線路連回來。斷線會自動重接。
+When a Windows PC sits behind an office, dorm or someone else's router, your computer at home has no way to reach it. Wisp stays running on the PC and opens an SSH line home, and backup software on the home computer connects back along that line. If the line drops, Wisp reconnects on its own.
 
-家裡那台可以是 **Mac、Linux 或 Windows**，設定畫面會跟著換成對應的步驟和指令。介面有繁體中文和英文。
+The home computer can be a **Mac, a Linux machine or another Windows PC**. The setup screens change their steps and commands to match. The app is in English and Traditional Chinese.
 
-**不適合這些情況：**
+**Wisp is not for you if:**
 
-- 你要的是備份軟體。Wisp 只負責線路，不搬檔案，也不知道備份有沒有成功。
-- 兩端都在路由器後面，而且都不能開對外的埠。至少家裡那台要能從外面連到。
-- 在外面的那台不是 Windows。Wisp 的畫面和系統匣只有 Windows 版。
-- 你想連的機器或網路，你沒有權限使用。
+- You want backup software. Wisp only provides the line. It doesn't move files, and it can't tell whether a backup succeeded.
+- Both ends are behind routers and neither can open a port. The home computer, at least, must be reachable from outside.
+- The computer that is away doesn't run Windows. Wisp's window and tray icon are Windows only.
+- You don't have permission to use the machine or network you want to connect.
 
-## 狀態
+## Status
 
-**Beta。** 直連和加密網頁（WSS）兩種模式，都用真的 `ssh.exe` 對模擬的對方電腦走過完整流程；**還沒在實體的 Mac、Linux 或另一台 Windows 上完整驗證**。每一版都可能有不相容的變更，請固定用你試過的版本。
+**Beta.** Both modes, direct SSH and SSH over encrypted web traffic (WSS), have been run end to end with the real `ssh.exe` against a simulated home computer. **Wisp has not been fully verified against a physical Mac, Linux machine or second Windows PC.** Any version may bring incompatible changes, so stay on a release you have tried.
 
-## 需要準備
+## Requirements
 
-| 哪一邊 | 需要 |
+| Where | What you need |
 | --- | --- |
-| 在外面的 Windows | Windows 10 或 11（只在 11 測過），以及一次系統管理員權限，用來打開內建的 OpenSSH 伺服器 |
-| 家裡的電腦 | Mac、使用 systemd 的 Linux，或 Windows 10／11。要能用 `ssh` 登入（設定時會教你打開）、有從外面連得到的 IP 或網域，還有支援 SFTP 的備份軟體，例如 FreeFileSync |
-| 家裡的路由器 | 家裡那台自己有固定 IP 就不用動。接在路由器後面、沒有自己的固定 IP 時，才要加一條規則，把外部的埠轉過去 |
+| Windows PC that is away | Windows 10 or 11 (tested on 11 only), and administrator rights once, to turn on the built-in OpenSSH server |
+| Computer at home | A Mac, a Linux machine with systemd, or Windows 10 or 11. It needs SSH access (setup shows you how to turn it on), an IP address or domain reachable from outside, and backup software that supports SFTP, such as FreeFileSync |
+| Router at home | Nothing if the home computer has its own static IP. If it is behind a router without one, add a rule that forwards an external port to it |
 
-## 安裝
+## Install
 
-1. 到 [Releases](https://github.com/WWW5911/Wisp/releases/latest) 下載 zip：一般電腦選 `windows_amd64`，ARM 電腦選 `windows_arm64`。
-2. 解壓到一個不會再搬動的資料夾。設定檔 `lrssh.json` 和鑰匙會放在程式旁邊。
+1. Download the zip for your PC from [Releases](https://github.com/WWW5911/Wisp/releases/latest): `windows_amd64` for most PCs, `windows_arm64` for ARM.
+2. Extract it to a folder you will keep. Wisp stores its settings and key next to the program.
 
-程式沒有簽章，第一次打開時 Windows 可能會跳出警告。可以用同一頁的 `SHA256SUMS` 核對下載的檔案。
+The program is not code-signed, so Windows may warn you the first time you open it. `SHA256SUMS` on the same page lets you check the download.
 
-想自己建置，先裝 [Go](https://go.dev/dl/) 1.27 以上，再到 PowerShell 執行：
+To build it yourself, install [Go](https://go.dev/dl/) 1.27 or later and run this in PowerShell:
 
 ```powershell
 git clone https://github.com/WWW5911/Wisp.git
@@ -42,60 +42,62 @@ cd Wisp
 go build -ldflags "-s -w -H windowsgui" -o bin\Wisp.exe ./cmd/lrssh
 ```
 
-## 開始使用
+## Getting started
 
-1. 雙擊 `Wisp.exe`，會打開設定畫面。先選家裡那台是哪一種電腦；右上角可以切換語言。
-2. 照畫面走六步，大約 20 分鐘。每一步都會說明在哪一台做、為什麼要做。家裡那台不在身邊的話，第 3 步可以選擇全程用 SSH 設定。
-3. 接通後，在家裡那台的終端機（Windows 用 PowerShell）確認。把 `amy` 換成你的 Windows 帳號，密碼是 Windows 的密碼：
+1. Double-click `Wisp.exe`. The setup screen opens. First choose what kind of computer you have at home. The language switch is at the top right.
+2. Follow the six steps, which take about 20 minutes. Each one says which machine to use and why it is needed. If you are not at the home computer, step 3 lets you do everything over SSH.
+3. Once connected, check it from a terminal on the home computer (PowerShell on Windows). Replace `amy` with your Windows account name, and enter your Windows password:
 
    ```bash
    sftp -P 7022 amy@localhost
    ```
 
-   預期輸出：
+   Expected output:
 
    ```text
    Connected to localhost.
    sftp>
    ```
 
-之後可以縮到右下角，線路會繼續保持。圖示出現紅點，代表需要處理。
+You can then tuck Wisp into the system tray, and the line stays open. A red dot on the icon means something needs your attention.
 
-![Wisp 首頁：顯示線路已接通，以及最近 14 天對方哪幾天連進來過（示意資料）](docs/images/home.png)
+![Wisp home screen: the line is connected, and a 14-day strip shows the days the Mac connected (sample data)](docs/images/home.en.png)
 
-## 常見問題
+## Troubleshooting
 
-| 狀況 | 原因 |
+| Problem | Cause |
 | --- | --- |
-| 路由器設好了還是連不到 | 電信商可能讓很多家庭共用一個 IP。路由器顯示的外部 IP 和「我的 IP」查到的不同，就是這種情況 |
-| 兩台在同一個網路時連不到 | 多數路由器不能從裡面連自己的外部 IP，換手機熱點再試 |
-| 半夜沒有備份 | 任一台電腦睡著，線路就會斷，醒來才會重接 |
-| 重開機後連不進來 | 要登入 Windows，Wisp 才會啟動；並在「設定」打開自動接通 |
+| The router is set up, but the home computer still can't be reached | Your provider may share one IP address among many homes. This is the case if the external IP shown by the router differs from the one a "what is my IP" site shows |
+| It fails when both computers are on the same network | Most routers can't reach their own external IP from inside. Try again from a phone hotspot |
+| No backup ran overnight | If either computer sleeps, the line drops, and it only reconnects after waking |
+| Nothing can connect after the PC restarts | Wisp starts only after you sign in to Windows, and only if automatic connection is turned on in Settings |
 
-其他狀況看程式裡的「說明」頁，或執行[診斷指令](docs/cli.md#診斷)。
+For anything else, see the Help page in the app or run the [diagnostic command](docs/cli.md#診斷).
 
-## 安全
+## Security
 
-- Wisp 的鑰匙在對方電腦上只能接線路，不能執行指令。私鑰用 Windows DPAPI 加密存放。
-- 第一次連線要先核對對方的指紋；之後指紋不同，Wisp 會停止連線。
-- 畫面只在本機打開（`127.0.0.1`，附權杖）。
-- 對方是用你的 Windows 帳號連回來的，能讀寫、刪除這個帳號的檔案。請只接你信任的電腦。
+- Wisp's key can only open the line on the home computer. It can't run commands there. The private key is stored encrypted with Windows DPAPI.
+- You check the home computer's fingerprint before the first connection. If it ever changes, Wisp stops connecting.
+- The app's screen is served only on your own PC (`127.0.0.1`, protected by a token).
+- The home computer connects back with your Windows account, so it can read, change and delete that account's files. Only connect a computer you trust.
 
-設計細節見[安全模型](ARCHITECTURE.md#6-安全模型n2)。
+For the design, see the [security model](ARCHITECTURE.md#6-安全模型n2).
 
-## 文件
+## Documentation
 
-- [命令列與設定檔](docs/cli.md)
-- 對方電腦的部署：[Mac](server/README-macos.md)、[Linux](server/README.md)、[Windows](server/README-windows.md)
-- [開發、測試與發布](docs/development.md)
-- [架構](ARCHITECTURE.md)、[原始需求](REQUIREMENTS.md)
+These documents are in Traditional Chinese only:
 
-## 求助與貢獻
+- [Command line and settings file](docs/cli.md)
+- Setting up the home computer: [Mac](server/README-macos.md), [Linux](server/README.md), [Windows](server/README-windows.md)
+- [Development, testing and releases](docs/development.md)
+- [Architecture](ARCHITECTURE.md) and [original requirements](REQUIREMENTS.md)
 
-問題和建議請開 [Issue](https://github.com/WWW5911/Wisp/issues)，附上「說明」頁的診斷報告；報告裡有對方的網址和登入名稱，貼出前請先遮掉。安全漏洞請只在 Issue 說「有安全問題」，不要公開細節，等維護者提供私下的聯絡方式。
+## Help and contributing
 
-歡迎 PR，送出前請先跑過[檢查](docs/development.md#檢查)。
+Open an [issue](https://github.com/WWW5911/Wisp/issues) for problems and suggestions, in English or Chinese, and attach the diagnostic report from the Help page. The report contains your home computer's address and login name, so remove them before posting. For a security vulnerability, only say in the issue that you have one. Don't post details until the maintainer gives you a private contact.
 
-## 授權
+Pull requests are welcome. Run the [checks](docs/development.md#檢查) before you submit one.
 
-尚未選定授權條款。在加上 `LICENSE` 之前，著作權由作者保留，公開原始碼不代表可以任意使用或散布。
+## License
+
+No license has been chosen yet. Until a `LICENSE` file is added, the author keeps all rights, and publishing the source does not grant permission to use or redistribute it.

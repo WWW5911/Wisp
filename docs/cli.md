@@ -1,6 +1,6 @@
 # 命令列與設定檔
 
-一般使用只要雙擊 `Wisp.exe`，見 [README](../README.md#開始使用)。這份文件給想用命令列、除錯，或要自己寫腳本的人。
+一般使用只要雙擊 `Wisp.exe`，見 [README](../README.zh-TW.md#開始使用)。這份文件給想用命令列、除錯，或要自己寫腳本的人。
 
 文中的 A 是跑 Wisp 的 Windows 電腦，B 是它要連的機器（Mac、Linux 或另一台 Windows）。
 
