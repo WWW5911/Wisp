@@ -72,12 +72,57 @@ func (m *Manager) Start(now bool) error {
 
 	m.logger.Print(i18n.Sprintf("通道啟動：%s@%s", cfg.Server.User, cfg.Server.Host))
 	go func() {
-		schedule.Loop(ctx, sched, sup, now, m.logger)
+		var next schedule.Schedule
+		if sched != nil {
+			next = current{m}
+		}
+		schedule.Loop(ctx, next, sup, now, m.logger)
 		m.mu.Lock()
 		m.running = false
 		m.mu.Unlock()
 		close(done)
 	}()
+	return nil
+}
+
+// current 每次都問 Manager 目前的排程，線路開著時改排程才不必重新連線。
+type current struct{ m *Manager }
+
+func (c current) Next(t time.Time) time.Time {
+	c.m.mu.Lock()
+	defer c.m.mu.Unlock()
+	return c.m.sched.Next(t)
+}
+
+// Reschedule 讓剛儲存的排程生效，但不中斷開著的線路：
+// 正在等排程就重新開始等；線路開著且只改了排程，就從下一次起套用。
+// 其餘情況維持原樣，由 Stale 提醒使用者重新連線。
+func (m *Manager) Reschedule() error {
+	cfg, err := config.Load(m.cfgPath)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	if !m.running {
+		m.mu.Unlock()
+		return nil
+	}
+	if n := m.sup.Snapshot(); n.State == supervisor.Closed && n.Reason != supervisor.ReasonBlocked {
+		m.mu.Unlock()
+		m.Stop()
+		return m.Start(false)
+	}
+	defer m.mu.Unlock()
+	same := *m.applied
+	same.Schedule = cfg.Schedule
+	if m.sched == nil || cfg.Schedule.OpenCron == "" || !reflect.DeepEqual(&same, cfg) {
+		return nil
+	}
+	sched, err := schedule.ParseCron(cfg.Schedule.OpenCron)
+	if err != nil {
+		return err
+	}
+	m.sched, m.applied = sched, cfg
 	return nil
 }
 
@@ -129,11 +174,14 @@ func (m *Manager) Snapshot() supervisor.Snapshot {
 	return sup.Snapshot()
 }
 
-// NextOpen 回傳排程的下次開啟時間；沒有排程或未執行則為零值。
+// NextOpen 回傳排程的下次開啟時間；沒有排程、未執行，或線路開著且不會自己關閉，則為零值。
 func (m *Manager) NextOpen() time.Time {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.running || m.sched == nil {
+		return time.Time{}
+	}
+	if m.applied.Idle.WindowSeconds <= 0 && m.sup.State() != supervisor.Closed {
 		return time.Time{}
 	}
 	return m.sched.Next(time.Now())

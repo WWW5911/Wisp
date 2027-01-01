@@ -95,6 +95,12 @@ legend{font-weight:700;font-size:15px;padding:0;margin-bottom:6px}
 .opt:has(:checked){border-color:var(--acc);background:var(--acc-wash)}
 .opt:has(:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
 .opt :focus-visible{outline:0}
+.wk{display:flex;flex-wrap:wrap;gap:8px}
+.wk label{display:flex;gap:7px;align-items:center;padding:8px 12px;border:1px solid var(--edge);border-radius:10px;cursor:pointer;font-size:15px}
+.wk input{margin:0;accent-color:var(--acc);width:17px;height:17px}
+.wk label:has(:checked){border-color:var(--acc);background:var(--acc-wash)}
+.wk label:has(:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
+.wk :focus-visible{outline:0}
 
 /* 訊息 */
 .note{padding:13px 16px;border-radius:10px;background:var(--sunk);font-size:15px}
@@ -289,7 +295,7 @@ html[data-peer=mac] [data-for]:not([data-for~=mac]),html[data-peer=linux] [data-
 
 /* Mac 哪幾天來過：一天一扇窗 */
 .visit{gap:16px}
-.visit .big{font:700 22px/1.35 var(--disp);margin-top:2px}
+.big{font:700 22px/1.35 var(--disp);margin-top:2px}
 .visit.wait{background:var(--wait-wash)}
 .days{display:grid;grid-template-columns:repeat(14,minmax(0,34px));gap:6px;margin:0;padding:0;list-style:none}
 .days li{aspect-ratio:1;border-radius:5px;border:1.5px solid var(--edge);background:var(--sunk)}
@@ -632,6 +638,7 @@ main{view-transition-name:main}
   <div class="now"><div><h1 id="d-title" tabindex="-1"></h1><p id="d-sub" class="num"><span></span><span></span></p></div><div class="acts"><button class="btn" id="d-act"></button><button class="link" id="d-act2"></button><button class="link" id="d-act3"></button></div></div>
   <div id="d-fix"></div>
   <div data-scene></div>
+  <div class="line" id="d-next" hidden><p><span class="small mut">下次自動接通</span><br><b class="big" id="d-next-t"></b><br><span class="small mut" id="d-next-n"></span></p><button class="btn sec sm" data-view="settings">更改時間</button></div>
   <div class="card visit" id="d-visit">
     <div class="sw" style="grid-template-columns:minmax(0,1fr) auto"><div><p class="small mut" id="d-visit-l"></p><b class="big" id="d-visit-t"></b></div><button class="btn sec sm" data-wiz="6" id="d-try">試拿一個檔案</button></div>
     <div id="d-days"><ol class="days" id="days" role="img"></ol><div class="ends2" aria-hidden="true"><span id="day0"></span><span>今天</span></div></div>
@@ -659,11 +666,12 @@ main{view-transition-name:main}
   <form class="card" id="form-keep"><h2>什麼時候保持接通</h2>
     <fieldset><legend class="sr">什麼時候保持接通</legend>
       <label class="opt"><input type="radio" name="keep" value="always"><b>一直保持（建議）</b><span>{B} 隨時進得來，斷線會自動重接。</span></label>
-      <label class="opt"><input type="radio" name="keep" value="daily"><b>每天固定時間接通</b><span>時間到才接通，沒人用一陣子後關閉。備份要排在接通後不久開始，這台電腦也要醒著。</span></label>
+      <label class="opt"><input type="radio" name="keep" value="daily"><b>固定時間接通</b><span>時間到才接通，沒人用一陣子後關閉。備份要排在接通後不久開始，這台電腦也要醒著。</span></label>
       <label class="opt"><input type="radio" name="keep" value="idle"><b>沒人用就關閉</b><span>關閉後要你手動接通，不適合自動備份。</span></label>
       <label class="opt" id="keep-custom" hidden><input type="radio" name="keep" value="custom"><b>自訂排程</b><span>寫在原始設定檔裡：<code id="keep-cron"></code></span></label>
     </fieldset>
-    <div class="two" id="keep-more"><div class="f" id="w-time"><label for="f-time">每天幾點接通</label><input type="time" id="f-time" value="02:00"></div><div class="f"><label for="f-min">沒人用多久後關閉（分鐘）</label><input type="number" id="f-min" min="1" max="1440" value="30"></div></div>
+    <fieldset class="wk" id="w-days"><legend>哪幾天接通</legend><label><input type="checkbox" name="day" value="1" checked><span>週一</span></label><label><input type="checkbox" name="day" value="2" checked><span>週二</span></label><label><input type="checkbox" name="day" value="3" checked><span>週三</span></label><label><input type="checkbox" name="day" value="4" checked><span>週四</span></label><label><input type="checkbox" name="day" value="5" checked><span>週五</span></label><label><input type="checkbox" name="day" value="6" checked><span>週六</span></label><label><input type="checkbox" name="day" value="0" checked><span>週日</span></label></fieldset>
+    <div class="two" id="keep-more"><div class="f" id="w-time"><label for="f-time">幾點接通</label><input type="time" id="f-time" value="02:00"></div><div class="f"><label for="f-min">沒人用多久後關閉（分鐘）</label><input type="number" id="f-min" min="1" max="1440" value="30"></div></div>
     <div class="acts"><button class="btn" id="b-keep">儲存</button><span id="keep-res" role="status"></span></div>
   </form>
   <div class="card"><div class="sw"><h2 id="l-auto3">登入 Windows 後自動接通</h2><p>會在你登入後自動開啟 Wisp。如果重開機後沒人登入，線路不會恢復。</p><button role="switch" data-auto aria-checked="false" aria-labelledby="l-auto3"></button></div></div>
@@ -688,7 +696,7 @@ main{view-transition-name:main}
   </div>
   <div class="card"><h2>可以自己決定的事</h2><dl class="kv">
     <div><dt>登入後接通</dt><dd style="font:400 15px/1.6 var(--ui)">登入 Windows 時自動開啟 Wisp。<br><span class="mut">重開機後不用記得手動打開。</span></dd></div>
-    <div><dt>接通時間</dt><dd style="font:400 15px/1.6 var(--ui)">一直接通，或只在每天固定的時間。<br><span class="mut">備份開始時，線路必須已經接通。</span></dd></div>
+    <div><dt>接通時間</dt><dd style="font:400 15px/1.6 var(--ui)">一直接通，或只在你選的日子和時間。<br><span class="mut">備份開始時，線路必須已經接通。</span></dd></div>
     <div><dt>加密網頁</dt><dd style="font:400 15px/1.6 var(--ui)">改走 443 埠，外層和一般 https 網頁相同。<br><span class="mut">有些網路只放行網頁流量。需要網域憑證。</span></dd></div>
   </dl><div class="acts"><button class="btn sec sm" data-view="settings">去設定</button></div></div>
   <div class="card"><h2>人不在 {B} 旁邊，只有 SSH</h2><p>能用 <code>ssh</code> 登入 {B} 就可以，不用另外設定。{B} 那邊全部用指令做：登入、貼上一段文字、抄回指紋。走加密網頁的話，再多傳檔和安裝。{B} 沒有自己的固定 IP 時，才要另外設定路由器。</p><div class="acts"><button class="btn sec sm" data-do="viassh">看 SSH 設定步驟</button></div></div>
@@ -796,7 +804,9 @@ const say=m=>{ $('#live').textContent=''; setTimeout(()=>$('#live').textContent=
 /* ---------- 時間 ---------- */
 const hm=x=>new Date(x).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const daysAgo=x=>Math.round((new Date(new Date().toDateString())-new Date(new Date(x).toDateString()))/864e5);
-function when(x){ const d=new Date(x), n=daysAgo(x); return (n===0?t('今天'):n===1?t('昨天'):n===-1?t('明天'):en()?d.toLocaleDateString('en-US',{month:'short',day:'numeric'}):t('{0} 月 {1} 日',d.getMonth()+1,d.getDate()))+' '+hm(x); }
+const week=()=>[t('週日'),t('週一'),t('週二'),t('週三'),t('週四'),t('週五'),t('週六')];
+const dayText=d=>({'0123456':t('每天'),'12345':t('週一到週五'),'06':t('每個週末')})[[...d].sort().join('')]||t('每{0}',[1,2,3,4,5,6,0].filter(x=>d.includes(x)).map(x=>week()[x]).join(t('、')));
+function when(x){ const d=new Date(x), n=daysAgo(x); return (n===0?t('今天'):n===1?t('昨天'):n===-1?t('明天'):n<0&&n>-7?week()[d.getDay()]:en()?d.toLocaleDateString('en-US',{month:'short',day:'numeric'}):t('{0} 月 {1} 日',d.getMonth()+1,d.getDate()))+' '+hm(x); }
 const span=s=>{ const m=Math.round(s/60), h=Math.floor(m/60); return m<1?t('不到 1 分鐘'):m<60?t('{0} 分鐘',m):h<24?(m%60?t('{0} 小時 {1} 分鐘',h,m%60):t('{0} 小時',h)):t('{0} 天',Math.floor(h/24)); };
 
 /* ---------- 失敗原因 → 白話、怎麼修、一個動作 ---------- */
@@ -879,15 +889,16 @@ function situation(){
   if(s.state==='CONNECTED'){
     if(!s.checks.local) return {t:t('線路通了，但 {B} 拿不到檔案'),sub:t('這台電腦的檔案存取服務沒有回應。'),act:{label:t('重新打開服務'),run:()=>openWiz(2)},act2:pause};
     if(s.sessions>0) return {t:t('{B} 正連著這台電腦'),sub:t('現在暫停會中斷它。'),act2:pause};
-    const k=s.config.keep; if(k.minutes>0) return {t:t('已接通，{B} 現在進得來'),sub:k.time?t('沒人用 {0} 分鐘後會自動關閉，每天 {1} 再接通。可以縮到右下角，不影響線路。',k.minutes,k.time):t('沒人用 {0} 分鐘後會自動關閉。可以縮到右下角，不影響線路。',k.minutes),act2:pause};
+    const k=s.config.keep; if(k.minutes>0) return {t:t('已接通，{B} 現在進得來'),sub:t('沒人用 {0} 分鐘後會自動關閉。可以縮到右下角，不影響線路。',k.minutes),act2:pause};
     return {t:t('已接通，{B} 隨時進得來'),sub:t('可以縮到右下角，線路會繼續保持。電腦睡著，或重開機後還沒登入時，{B} 會進不來。'),act2:pause};
   }
   if(retrying()) return bad(t('{B} 現在進不來。'),{tail:t('正在再試一次…'),act2:{label:t('重試中…'),run:()=>{}},act3:pause});
   if(s.state==='OPENING') return {t:t('正在連到你的 {B}…'),sub:[t('正在找 {B}'),t('找到了，正在確認彼此身分'),t('身分沒問題，正在接線路'),t('接通了')][s.stage],act2:pause};
   if(s.state==='WAITING'||s.state==='DEGRADED') return bad(t('{B} 現在進不來。'),{tail:retryText(),act2:{label:t('現在就重試'),run:connect.run},act3:pause});
   if(s.reason==='blocked') return bad(t('{B} 現在進不來。處理好下面的問題，才能重新接通。'));
-  if(s.running&&s.nextOpen) return {t:t('等 {0} 自動接通',when(s.nextOpen)),sub:t('在那之前 {B} 進不來。'),act:{label:t('現在就接通'),run:connect.run}};
+  if(s.running&&s.nextOpen) return {t:t('等 {0} 自動接通',when(s.nextOpen)),sub:!s.stale&&s.config.keep.days?t('{0}的 {1} 接通。在那之前 {B} 進不來。',dayText(s.config.keep.days),s.config.keep.time):t('在那之前 {B} 進不來。'),act:{label:t('現在就接通'),run:connect.run}};
   if(s.reason==='idle') return {t:t('太久沒人用，線路已關閉'),sub:t('{B} 現在進不來，要你手動接通。'),act:connect,act2:{label:t('改成一直保持'),run:async()=>{ if((await act('/api/keep',{mode:'always'})).ok) await control('connect'); }}};
+  if(s.reason==='stopped'&&/daily|custom/.test(s.config.keep.mode)) return {t:t('已暫停'),sub:t('排程也停了，時間到不會自動接通。{B} 現在進不來。'),act:connect,act2:{label:t('等下次排程'),run:()=>control('wait')}};
   if(s.reason==='stopped') return {t:t('已暫停'),sub:t('重新接通或重開 Wisp 之前，{B} 進不來。'),act:connect};
   return {t:t('還沒接通'),sub:t('{B} 現在進不來。'),act:connect};
 }
@@ -917,6 +928,8 @@ function paintDash(){
     const k=dd.filter(x=>x.n>=0), y=k.filter(x=>x.n>0), sum=t('最近 {0} 天，{B} 有 {1} 天連進來',k.length,y.length)+(y.length<k.length?t('。沒有來的日子：{0}',k.filter(x=>!x.n).map(x=>md(x.at)).join(', ')):'');
     if($('#days').getAttribute('aria-label')!==sum) $('#days').setAttribute('aria-label',sum);
   }
+  const k=st.config?.keep, next=st.state==='CONNECTED'&&st.nextOpen; show($('#d-next'),!!next); // 等待中時標題已經寫了時間
+  if(next){ text($('#d-next-t'),when(next)); text($('#d-next-n'),(k.days&&!st.stale?t('{0}的 {1} 接通。',dayText(k.days),k.time):'')+t('到時線路還開著的話，就繼續用同一條。')); }
   show($('#d-stale'),st.stale); show($('#d-auto'),!st.autostart.on);
   text($('#auto-note'),st.autostart.broken?t('之前的設定指到別的位置，已經失效，重新打開就能修好。'):t('打開之後，登入 Windows 時線路會自己恢復。'));
   text($('#k-port'),String(st.config?.forwards?.[0]?.remote??'')); if(guide) text($('#k-user'),guide.winUser);
@@ -1092,12 +1105,12 @@ function paintSettings(){
   html($('#s-target'),[[t('系統'),{mac:'Mac',linux:'Linux',windows:'Windows'}[c.os]],[t('網址'),c.host],[t('登入名稱'),c.user],[t('連線方式'),c.wssUrl?t('加密網頁連線，{0}',c.wssUrl):t('直接連線，{0} 埠',c.port)],[t('線路'),c.forwards.map(f=>t('從 {B} 的 {0} 埠，通到這台的 {1} 埠',f.remote,f.local)).join(t('、'))]].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join(''));
 }
 let keepDirty=false;
-function paintKeep(){ const m=$('[name=keep]:checked')?.value; show($('#keep-more'),m==='daily'||m==='idle'); show($('#w-time'),m==='daily'); show($('#b-keep'),keepDirty); }
-function loadKeep(){ const k=st.config?.keep; if(!k) return; if(keepDirty){ $('#keep-res').textContent=t('剛才的修改還沒儲存'); return paintKeep(); } $$('[name=keep]').forEach(r=>r.checked=r.value===k.mode); if(k.time)$('#f-time').value=k.time; if(k.minutes)$('#f-min').value=k.minutes; show($('#keep-custom'),k.mode==='custom'); text($('#keep-cron'),k.cron||''); $('#keep-res').textContent=''; paintKeep(); }
+function paintKeep(){ const m=$('[name=keep]:checked')?.value; show($('#keep-more'),m==='daily'||m==='idle'); show($('#w-time'),m==='daily'); show($('#w-days'),m==='daily'); show($('#b-keep'),keepDirty); }
+function loadKeep(){ const k=st.config?.keep; if(!k) return; if(keepDirty){ $('#keep-res').textContent=t('剛才的修改還沒儲存'); return paintKeep(); } $$('[name=keep]').forEach(r=>r.checked=r.value===k.mode); if(k.time)$('#f-time').value=k.time; if(k.days)$$('[name=day]').forEach(c=>c.checked=k.days.includes(+c.value)); if(k.minutes)$('#f-min').value=k.minutes; show($('#keep-custom'),k.mode==='custom'); text($('#keep-cron'),k.cron||''); $('#keep-res').textContent=''; paintKeep(); }
 $('#form-keep').oninput=()=>{ keepDirty=true; $('#keep-res').textContent=''; paintKeep(); };
 $('#form-keep').onsubmit=async e=>{ e.preventDefault(); const mode=$('[name=keep]:checked')?.value; if(!mode||mode==='custom') return;
-  await busy(e.submitter,async()=>{ const d=await api('/api/keep','POST',{mode,minutes:+$('#f-min').value,time:$('#f-time').value}); if(d.ok) keepDirty=false; await tick(); paintKeep();
-  html($('#keep-res'),!d.ok?esc(d.error):st.stale?t('已儲存，<button type="button" class="link" data-connect>重新接通</button>後生效。'):t('已儲存')); }); };
+  await busy(e.submitter,async()=>{ const d=await api('/api/keep','POST',{mode,minutes:+$('#f-min').value,time:$('#f-time').value,days:$$('[name=day]:checked').map(c=>+c.value)}); if(d.ok) keepDirty=false; await tick(); paintKeep();
+  html($('#keep-res'),!d.ok?esc(d.error):st.stale?t('已儲存，<button type="button" class="link" data-connect>重新接通</button>後生效。'):st.nextOpen?esc(t('已儲存，下次接通：{0}',when(st.nextOpen))):t('已儲存')); }); };
 async function loadLogs(){ const l=await api('/api/logs'); $('#logs').textContent=l.lines.join('\n')||t('還沒有紀錄'); $('#logs').scrollTop=1e9; }
 let saved='';
 async function loadCfg(force){ if(!force&&$('#cfg').value!==saved) return; const c=await api('/api/config'); $('#cfg').value=c.text||''; saved=$('#cfg').value; text($('#cfg-path'),c.path||''); }

@@ -267,6 +267,8 @@ func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Query().Get("action") {
 	case "connect":
 		err = s.mgr.Restart()
+	case "wait": // 不立刻接通，回去等排程
+		err = s.mgr.Start(false)
 	case "stop":
 		s.mgr.Pause()
 	default:

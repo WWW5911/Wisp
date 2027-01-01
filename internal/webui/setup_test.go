@@ -149,13 +149,31 @@ func TestKeepOf(t *testing.T) {
 	}{
 		{0, "", keep{Mode: "always"}},
 		{300, "", keep{Mode: "idle", Minutes: 5}},
-		{1800, "5 2 * * *", keep{Mode: "daily", Minutes: 30, Time: "02:05"}},
+		{1800, "5 2 * * *", keep{Mode: "daily", Minutes: 30, Time: "02:05", Days: []int{0, 1, 2, 3, 4, 5, 6}}},
+		{1800, "5 2 * * 1-3,5", keep{Mode: "daily", Minutes: 30, Time: "02:05", Days: []int{1, 2, 3, 5}}},
 		{0, "*/10 * * * 1", keep{Mode: "custom", Cron: "*/10 * * * 1"}},
 	} {
 		c := &config.Config{Idle: config.Idle{WindowSeconds: tc.window}, Schedule: config.Schedule{OpenCron: tc.cron}}
-		if got := keepOf(c); got != tc.want {
+		if got := keepOf(c); !reflect.DeepEqual(got, tc.want) {
 			a, _ := json.Marshal(got)
 			t.Errorf("window=%d cron=%q 得到 %s", tc.window, tc.cron, a)
+		}
+	}
+}
+
+func TestDaysCron(t *testing.T) {
+	for _, tc := range []struct {
+		days []int
+		want string
+	}{
+		{[]int{5, 1, 1}, "1,5"},
+		{[]int{0, 1, 2, 3, 4, 5, 6}, "*"},
+		{nil, ""},
+		{[]int{7}, ""},
+	} {
+		got, err := daysCron(tc.days)
+		if got != tc.want || (err != nil) != (tc.want == "") {
+			t.Errorf("%v 得到 %q %v", tc.days, got, err)
 		}
 	}
 }

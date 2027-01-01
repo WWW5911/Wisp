@@ -97,7 +97,7 @@ lrssh --doctor -config lrssh.json
 | `forwards[].local` | 數字 | 必填 | A 上要開放的埠，SSH／SFTP 是 `22` |
 | `forwards[].local_host` | 字串 | `127.0.0.1` | A 端的目標主機 |
 | `idle.window_seconds` | 數字 | `0` | 沒人使用這麼多秒後關閉；`0` 為一直保持 |
-| `schedule.open_cron` | 字串 | 空 | 5 欄 cron，例如 `0 2 * * *` 為每天 02:00 接通 |
+| `schedule.open_cron` | 字串 | 空 | 5 欄 cron，例如 `0 2 * * *` 為每天 02:00 接通，`0 2 * * 1-5` 為週一到週五 |
 | `reconnect.max_backoff_seconds` | 數字 | `60` | 重接的最長間隔 |
 | `ssh_path` | 字串 | 自動 | 改用其他位置的 `ssh` |
 

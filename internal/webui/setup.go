@@ -235,10 +235,55 @@ type keep struct {
 	Mode    string `json:"mode"`           // always / idle / daily / custom
 	Minutes int    `json:"minutes"`        // 無人使用幾分鐘後關閉
 	Time    string `json:"time,omitempty"` // daily 的開啟時間 HH:MM
+	Days    []int  `json:"days,omitempty"` // daily 在星期幾開啟，0 為週日
 	Cron    string `json:"cron,omitempty"` // custom 的原始排程
 }
 
-var dailyCron = regexp.MustCompile(`^(\d{1,2}) (\d{1,2}) \* \* \*$`)
+var dailyCron = regexp.MustCompile(`^(\d{1,2}) (\d{1,2}) \* \* (\*|[0-6](?:-[0-6])?(?:,[0-6](?:-[0-6])?)*)$`)
+
+// cronDays 展開 cron 的星期欄，例如 "1-5"、"0,6"、"*"；由小到大、不重複。
+func cronDays(field string) []int {
+	if field == "*" {
+		field = "0-6"
+	}
+	var on [7]bool
+	for _, part := range strings.Split(field, ",") {
+		for d := part[0]; d <= part[len(part)-1]; d++ {
+			on[d-'0'] = true
+		}
+	}
+	var days []int
+	for d, ok := range on {
+		if ok {
+			days = append(days, d)
+		}
+	}
+	return days
+}
+
+// daysCron 是 cronDays 的反向；每天都選時寫成 "*"。
+func daysCron(days []int) (string, error) {
+	var on [7]bool
+	for _, d := range days {
+		if d < 0 || d > 6 {
+			return "", i18n.Errorf("星期幾需在 0 到 6 之間")
+		}
+		on[d] = true
+	}
+	var out []string
+	for d, ok := range on {
+		if ok {
+			out = append(out, strconv.Itoa(d))
+		}
+	}
+	switch len(out) {
+	case 0:
+		return "", i18n.Errorf("至少要選一天")
+	case 7:
+		return "*", nil
+	}
+	return strings.Join(out, ","), nil
+}
 
 func keepOf(c *config.Config) keep {
 	k := keep{Mode: "always", Minutes: max(c.Idle.WindowSeconds, 0) / 60}
@@ -249,7 +294,7 @@ func keepOf(c *config.Config) keep {
 		if m := dailyCron.FindStringSubmatch(cron); m != nil {
 			mm, _ := strconv.Atoi(m[1])
 			hh, _ := strconv.Atoi(m[2])
-			k.Mode, k.Time = "daily", fmt.Sprintf("%02d:%02d", hh, mm)
+			k.Mode, k.Time, k.Days = "daily", fmt.Sprintf("%02d:%02d", hh, mm), cronDays(m[3])
 		} else {
 			k.Mode, k.Cron = "custom", cron
 		}
@@ -277,13 +322,20 @@ func (s *Server) handleKeep(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return i18n.Errorf("時間格式需為 HH:MM")
 			}
+			days, err := daysCron(k.Days)
+			if err != nil {
+				return err
+			}
 			c.Idle.WindowSeconds = k.Minutes * 60
-			c.Schedule.OpenCron = fmt.Sprintf("%d %d * * *", t.Minute(), t.Hour())
+			c.Schedule.OpenCron = fmt.Sprintf("%d %d * * %s", t.Minute(), t.Hour(), days)
 		default:
 			return i18n.Errorf("未知的模式")
 		}
 		return nil
 	})
+	if err == nil {
+		err = s.mgr.Reschedule()
+	}
 	if err != nil {
 		fail(w, "config", err.Error())
 		return
